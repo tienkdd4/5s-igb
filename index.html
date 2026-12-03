@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>5S new</title>
+    <link rel="stylesheet" href="./style.css">
+
+  </head>
+    
+  <body>
+  <header><h1>🏭 HỆ THỐNG ĐÁNH GIÁ 5S TRỰC TUYẾN</h1></header>
+<nav>
+  <button id="nav-dashboard" class="active" onclick="showPage('dashboard')">Dashboard</button>
+  <button id="nav-schedule" onclick="showPage('schedule')">Lịch đánh giá</button>
+  <button id="nav-checklist" onclick="showPage('checklist')">Checklist</button>
+  <button id="nav-score" onclick="showPage('score')">Điểm đánh giá</button>
+  <button id="nav-openlist" onclick="showPage('openlist')">Open List</button>
+  <button id="nav-feedback" onclick="showPage('feedback')">💬 Phản hồi</button>
+  <button id="nav-settings" onclick="showPage('settings')">⚙️ Thêm danh sách</button>
+  <button type="button" id="btnSyncCloud" onclick="loadFromGoogleSheet(false)">🔄 Đồng bộ Sheet</button>
+  <button type="button" id="btnThemeToggle" onclick="toggleThemeMode()">🌙 Tối</button>
+  <button type="button" id="btnAdminLock" onclick="toggleAdminAuth()">🔒 Admin</button>
+</nav>
+<div class="container">
+  <div id="dashboard" class="page">
+    <div class="card">
+      <h2>📊 Bộ lọc Dashboard</h2>
+      <div class="filter-bar">
+        <select id="dbYearFilter" onchange="onDashboardYearOrMonthChange()"><option value="">Tất cả năm</option></select>
+        <div class="multi-week-box">
+          <button type="button" class="multi-week-btn" onclick="toggleWeekMenu('dbMonthList')">
+            <span id="dbMonthLabel">Tất cả tháng</span><span>▾</span>
+          </button>
+          <div id="dbMonthList" class="multi-week-dropdown hidden"></div>
+        </div>
+        <div class="multi-week-box">
+          <button type="button" class="multi-week-btn" onclick="toggleWeekMenu('dbWeekList')">
+            <span id="dbWeekLabel">Tất cả tuần</span><span>▾</span>
+          </button>
+          <div id="dbWeekList" class="multi-week-dropdown hidden"></div>
+        </div>
+        <select id="dbLineFilter" onchange="updateDashboard()"><option value="">Tất cả Line</option></select>
+        <button type="button" class="btn-secondary" onclick="clearDashboardFilters()">Xóa lọc</button>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card" onclick="onKpiClick('schedule')">
+        <div><div class="kpi-title">Lượt đánh giá ↗</div><div class="kpi-sub" id="auditPlanSub">0 Kế hoạch</div><div class="kpi-value" id="auditCount">0</div></div>
+        <div class="kpi-ring" id="ringAudit" style="--p:0; --c:#06b6d4;"><span id="ringAuditPct">0%</span></div>
+      </div>
+      <div class="kpi-card" onclick="onKpiClick('score')">
+        <div><div class="kpi-title">Điểm TB 5S ↗</div><div class="kpi-sub" id="scoreTargetSub">Target 75%</div><div class="kpi-value" id="avgScoreKpi">0%</div></div>
+        <div class="kpi-ring" id="ringScore" style="--p:0; --c:#d946ef;"><span id="ringScorePct">0%</span></div>
+      </div>
+      <div class="kpi-card" onclick="onKpiClick('openlist')">
+        <div><div class="kpi-title">Open Point ↗</div><div class="kpi-sub" id="openTotalSub">0 Tổng lỗi</div><div class="kpi-value" id="openPointKpi">0</div></div>
+        <div class="kpi-ring" id="ringOpen" style="--p:0; --c:#f97316;"><span id="ringOpenPct">0%</span></div>
+      </div>
+      <div class="kpi-card" onclick="onKpiClick('charts')">
+        <div><div class="kpi-title">Line theo dõi ↘</div><div class="kpi-sub">Đạt chuẩn Target</div><div class="kpi-value" id="lineCount">9</div></div>
+        <div class="kpi-ring" id="ringLine" style="--p:100; --c:#10b981;"><span id="ringLinePct">100%</span></div>
+      </div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-card"><h3>🎯 Điểm trung bình theo Line (%)</h3><div class="canvas-holder"><canvas id="lineScoreChart"></canvas></div></div>
+      <div class="chart-card"><h3>📌 Hạng mục Open & Done</h3><div class="canvas-holder"><canvas id="lineStatusChart"></canvas></div></div>
+      <div class="chart-card"><h3>⚠️ Tổng số Open Point</h3><div class="canvas-holder"><canvas id="totalOpenChart"></canvas></div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0;">📈 Xu hướng điểm 5S theo Line</h3>
+        <div style="display:flex; align-items:center; gap:6px; font-size:12.5px;">
+          <span>🎯 Target (%):</span>
+          <input type="number" id="trendTargetInput" value="75" min="1" max="100" style="width:68px;" onchange="onTrendTargetChange(this.value)">
+        </div>
+      </div>
+      <div class="filter-bar" style="margin-bottom:10px;">
+        <select id="trYearFilter" onchange="onTrendYearOrMonthChange()"><option value="">Tất cả năm</option></select>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('trMonthList')"><span id="trMonthLabel">Tất cả tháng</span><span>▾</span></button><div id="trMonthList" class="multi-week-dropdown hidden"></div></div>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('trWeekList')"><span id="trWeekLabel">Tất cả tuần</span><span>▾</span></button><div id="trWeekList" class="multi-week-dropdown hidden"></div></div>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('trLineList')"><span id="trLineLabel">Tất cả Line</span><span>▾</span></button><div id="trLineList" class="multi-week-dropdown hidden"></div></div>
+        <button type="button" class="btn-secondary" onclick="clearTrendFilters()">Mặc định</button>
+      </div>
+      <div id="trendLegendBar" style="display:flex; flex-wrap:wrap; gap:12px; font-size:12px; margin-bottom:8px;"></div>
+      <div class="canvas-holder" style="min-height:275px;"><canvas id="weeklyTrendChart"></canvas></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:16px;">
+      <div class="card" style="margin-bottom:0;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><h3 style="margin:0;">📊 Câu Đạt / Không đạt</h3><div style="display:flex; gap:12px; font-size:12px;"><span>🟢 Đạt</span><span>🟣 Không đạt</span></div></div><div id="passFailBarArea"></div></div>
+      <div class="card" style="margin-bottom:0;"><h3 style="margin-bottom:4px;">📋 Thống kê chín line</h3><div id="nineLineSummaryArea" class="tableWrap"></div></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:16px;">
+      <div class="card" style="margin-bottom:0;"><h3 style="margin-bottom:4px;">🔥 Top 5 Lỗi 5S Lặp Lại (Pareto)</h3><div id="topRecurringDefectsArea"></div></div>
+      <div class="card" style="margin-bottom:0;"><h3 style="margin-bottom:4px;">🏆 Bảng Xếp Hạng Thi Đua 5S</h3><div id="lineLeaderboardArea"></div></div>
+    </div>
+    <div class="danger-card" style="border-color: rgba(245, 158, 11, 0.75);"><div class="danger-header"><h3>⏰ CẢNH BÁO: OPEN POINT QUÁ HẠN</h3><span id="overdueOpenCountBadge" style="background:#d97706; color:#fff; padding:3px 9px; border-radius:6px; font-size:12px;">0 mục</span></div><div id="dashboardOverdueOpenArea"></div></div>
+    <div class="danger-card">
+      <div class="danger-header"><h3>🚨 CẢNH BÁO: CHƯA ĐÁNH GIÁ</h3><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><span id="pendingAuditRangeLabel" style="font-size:12px;"></span><span id="pendingAuditCountBadge" style="background:#dc2626; color:#fff; padding:3px 9px; border-radius:6px; font-size:12px;">0 lượt</span></div></div>
+      <div class="danger-filter-bar">
+        <select id="paYearFilter" onchange="onPendingYearOrMonthChange()"><option value="">Tất cả năm</option></select>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('paMonthList')"><span id="paMonthLabel">Tất cả tháng</span><span>▾</span></button><div id="paMonthList" class="multi-week-dropdown hidden"></div></div>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('paWeekList')"><span id="paWeekLabel">Mặc định</span><span>▾</span></button><div id="paWeekList" class="multi-week-dropdown hidden"></div></div>
+        <select id="paLineFilter" onchange="renderPendingAuditorsAlert()"><option value="">Tất cả Line</option></select>
+        <select id="paAuditorFilter" onchange="renderPendingAuditorsAlert()"><option value="">Tất cả Auditor</option></select>
+        <button type="button" class="btn-secondary" onclick="resetPendingAlertFilters()">Mặc định</button>
+      </div>
+      <div id="dashboardPendingAuditorsArea"></div>
+    </div>
+  </div>
+  <div id="schedule" class="page hidden">
+    <div class="card">
+      <h2>⚡ Tạo lịch đánh giá tự động <span style="font-size:12px;">(Admin • Bỏ qua CN & Ngày nghỉ)</span></h2>
+      <div class="auto-schedule-layout">
+        <div>
+          <div class="auto-schedule-form">
+            <label style="font-size:13px;">Từ ngày: <input type="date" id="autoStartDate"></label>
+            <label style="font-size:13px;">Đến ngày: <input type="date" id="autoEndDate"></label>
+            <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('autoLineList')"><span id="autoLineLabel">Chọn Line</span><span>▾</span></button><div id="autoLineList" class="multi-week-dropdown hidden"></div></div>
+            <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('autoAuditorList')"><span id="autoAuditorLabel">Chọn Auditor</span><span>▾</span></button><div id="autoAuditorList" class="multi-week-dropdown hidden"></div></div>
+            <button type="button" onclick="generateAutoSchedule()">🚀 Tạo lịch tự động</button>
+            <button type="button" style="background:#dc2626; color:#fff;" onclick="deleteScheduleByRange()">🗑️ Xóa lịch & điểm theo ngày</button>
+          </div>
+          <div id="scheduleCreatedRangeInfo" style="margin-top:8px; padding:8px 11px; border:1px dashed #06b6d4; border-radius:8px; font-size:12.5px;"></div>
+          <div class="excel-bar" style="margin-top:10px; padding-top:10px; border-top:1px dashed rgba(148,163,184,0.3);">
+            <input type="file" id="excelFile" accept=".xlsx,.xls">
+            <button type="button" class="btn-secondary" onclick="loadExcel()">📥 Nhập từ Excel</button>
+          </div>
+        </div>
+        <div id="managedLinePanel"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>📅 Danh sách Lịch đánh giá <span style="font-size:12px;">(🔒 Khóa đánh giá trước ngày)</span></h2>
+      <div class="ol-quick-tabs">
+        <button type="button" id="schQuickAll" class="quick-tab-active" onclick="setSchQuickStatus('all')">📋 Tất cả lịch</button>
+        <button type="button" id="schQuickPending" class="status-pending" onclick="setSchQuickStatus('pending')">⏳ Chưa đánh giá</button>
+        <button type="button" id="schQuickDone" class="status-done" onclick="setSchQuickStatus('done')">✅ Hoàn thành</button>
+      </div>
+      <div class="filter-bar">
+        <select id="myUserSelector" onchange="setMyUserProfile(this.value)"><option value="">👤 Chọn tên tôi...</option></select>
+        <button type="button" id="btnMySchedule" onclick="toggleMyFilter('schedule')">👤 Lịch của tôi</button>
+        <input type="text" id="schSearchInput" placeholder="🔍 Tìm Line, Auditor..." oninput="applyFilters()">
+        <select id="yearFilter" onchange="onYearOrMonthChange()"><option value="">Tất cả năm</option></select>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('schMonthList')"><span id="schMonthLabel">Tất cả tháng</span><span>▾</span></button><div id="schMonthList" class="multi-week-dropdown hidden"></div></div>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('schWeekList')"><span id="schWeekLabel">Tất cả tuần</span><span>▾</span></button><div id="schWeekList" class="multi-week-dropdown hidden"></div></div>
+        <select id="lineFilter" onchange="applyFilters()"><option value="">Tất cả Line</option></select>
+        <select id="auditorFilter" onchange="applyFilters()"><option value="">Tất cả Auditor</option></select>
+        <button type="button" class="btn-secondary" onclick="clearFilters()">Xóa lọc</button>
+      </div>
+      <div id="tableArea"></div>
+    </div>
+  </div>
+  <div id="checklist" class="page hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h2 style="margin:0;">✅ Phiếu kiểm tra 5S (<span id="chkQuestionCount">17</span> tiêu chí) <span id="chkDraftBadge" style="font-size:12px;"></span></h2>
+        <select id="chkQuickAuditSelect" style="min-width:240px;" onchange="onQuickSelectAuditInChecklist(this.value)"><option value="">📋 Chọn nhanh lượt cần chấm...</option></select>
+      </div>
+      <div id="chkStickyBar" class="chk-sticky-bar">
+        <div class="chk-live-metrics">
+          <div class="chk-metric-pill">Tiến độ: <strong id="chkLiveProgress">0/17 câu</strong></div>
+          <div class="chk-metric-pill">Đạt / Rớt: <strong id="chkLivePassFail">0 Đạt</strong> • <strong id="chkLiveFailCnt">0 Rớt</strong></div>
+          <div class="chk-metric-pill">Điểm: <strong id="chkLiveScorePct">0.0%</strong> <span id="chkLiveTargetTag" class="score-badge score-red">Chưa đạt</span></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary" onclick="markAllRemainingPass()">⚡ Đạt tất cả câu còn lại</button>
+          <button type="button" class="btn-primary" onclick="saveChecklist()">💾 Lưu kết quả</button>
+        </div>
+      </div>
+      <div id="auditMetaInfo" style="border:1px solid #22d3ee; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:13.5px;">Vui lòng chọn một lượt đánh giá ở ô phía trên hoặc từ tab <strong>Lịch đánh giá</strong>.</div>
+      <div class="tableWrap">
+        <table>
+          <thead><tr><th style="width:48px; text-align:center;">STT</th><th>Nội dung tiêu chí kiểm tra 5S</th><th style="width:215px; text-align:center;">Đánh giá nhanh</th></tr></thead>
+          <tbody id="checklistBody"></tbody>
+        </table>
+      </div>
+      <div id="checklistActions" style="margin-top:14px; text-align:right; display:none;">
+        <button type="button" class="btn-primary" style="padding:11px 24px; font-size:15px;" onclick="saveChecklist()">💾 Lưu kết quả đánh giá</button>
+      </div>
+    </div>
+  </div>
+  <div id="score" class="page hidden">
+    <div class="card">
+      <h2>🏆 Phân tích & Tổng hợp Điểm đánh giá 5S theo Line</h2>
+      <div class="filter-bar">
+        <select id="scYearFilter" onchange="onScoreYearOrMonthChange()"><option value="">Tất cả năm</option></select>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('scMonthList')"><span id="scMonthLabel">Tất cả tháng</span><span>▾</span></button><div id="scMonthList" class="multi-week-dropdown hidden"></div></div>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('scWeekList')"><span id="scWeekLabel">Tất cả tuần</span><span>▾</span></button><div id="scWeekList" class="multi-week-dropdown hidden"></div></div>
+        <select id="scLineFilter" onchange="renderScoreSummaryTable()"><option value="">Tất cả Line</option></select>
+        <button type="button" class="btn-secondary" onclick="clearScoreFilters()">Xóa lọc</button>
+      </div>
+      <div id="scoreKpiOverview" class="kpi-grid" style="margin-bottom:14px;"></div>
+      <div id="scoreTableArea"></div>
+    </div>
+  </div>
+  <div id="openlist" class="page hidden">
+    <div class="card">
+      <h2>🛠️ Danh sách hạng mục không đạt (Open List)</h2>
+      <div class="ol-quick-tabs">
+        <button type="button" id="olQuickAll" class="quick-tab-active" onclick="setOlQuickStatus('all')">📋 Tất cả</button>
+        <button type="button" id="olQuickOpen" class="ol-status-open" onclick="setOlQuickStatus('open')">🔴 Chưa đóng & Trả lại</button>
+        <button type="button" id="olQuickDone" class="ol-status-done" onclick="setOlQuickStatus('done')">✅ Đã đóng (Done)</button>
+      </div>
+      <div class="filter-bar">
+        <button type="button" id="btnMyOpenList" onclick="toggleMyFilter('openlist')">👤 Việc của tôi</button>
+        <input type="text" id="olSearchInput" placeholder="🔍 Tìm Line, PIC, Nội dung lỗi..." oninput="applyOpenListFilters()">
+        <select id="olYearFilter" onchange="onOpenListYearOrMonthChange()"><option value="">Tất cả năm</option></select>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('olMonthList')"><span id="olMonthLabel">Tất cả tháng</span><span>▾</span></button><div id="olMonthList" class="multi-week-dropdown hidden"></div></div>
+        <div class="multi-week-box"><button type="button" class="multi-week-btn" onclick="toggleWeekMenu('olWeekList')"><span id="olWeekLabel">Tất cả tuần</span><span>▾</span></button><div id="olWeekList" class="multi-week-dropdown hidden"></div></div>
+        <select id="olLineFilter" onchange="applyOpenListFilters()"><option value="">Tất cả Line</option></select>
+        <select id="olAuditorFilter" onchange="applyOpenListFilters()"><option value="">Tất cả Auditor</option></select>
+        <button type="button" class="btn-secondary" onclick="clearOpenListFilters()">Xóa lọc</button>
+      </div>
+      <div id="openListTableArea"></div>
+    </div>
+  </div>
+  <div id="feedback" class="page hidden">
+    <div class="card">
+      <h2>💬 Gửi Phản hồi / Báo lỗi Hệ thống</h2>
+      <div class="filter-bar" style="align-items:flex-end;">
+        <label style="font-size:13px; display:flex; flex-direction:column; gap:5px;">
+          <span>📅 Ngày phát hiện lỗi:</span>
+          <input type="date" id="fbDateInput">
+        </label>
+        <label style="font-size:13px; display:flex; flex-direction:column; gap:5px;">
+          <span>👤 Người gửi (Tùy chọn):</span>
+          <select id="fbUserSelect"><option value="">-- Chọn tên bạn --</option></select>
+        </label>
+        <label style="font-size:13px; flex:1; min-width:240px; display:flex; flex-direction:column; gap:5px;">
+          <span>⚠️ Lỗi là gì / Nội dung góp ý:</span>
+          <input type="text" id="fbErrorInput" placeholder="Mô tả chi tiết lỗi hoặc đề xuất cải tiến...">
+        </label>
+        <button type="button" class="btn-primary" onclick="submitFeedbackItem()">📨 Gửi phản hồi</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>📋 Danh sách Phản hồi đã ghi nhận (<span id="fbTotalCount">0</span>)</h2>
+      <div id="feedbackTableArea"></div>
+    </div>
+  </div>
+  <div id="settings" class="page hidden">
+    <div class="card">
+      <h2>🔐 Bảo mật & Dọn dẹp Dữ liệu Kỳ cũ (Admin)</h2>
+      <div class="filter-bar">
+        <input type="password" id="newAdminPassInput" placeholder="Nhập mật khẩu Admin mới..." style="flex:1; max-width:300px;">
+        <button type="button" onclick="changeAdminPassword()">💾 Lưu mật khẩu mới</button>
+        <button type="button" class="btn-secondary" onclick="lockAdminSession()">🔒 Khóa ngay</button>
+        <button type="button" style="background:#dc2626; color:#fff;" onclick="purgeAllOldAuditData()">🧹 Xóa sạch toàn bộ Lịch, Điểm & Open List cũ</button>
+      </div>
+    </div>
+    <div class="settings-grid">
+      <div class="card"><h2>🏭 Quản lý danh sách Line</h2><div class="filter-bar"><input type="text" id="newLineInput" placeholder="Nhập tên Line mới..." style="flex:1;"><button type="button" onclick="addMasterLine()">+ Thêm Line</button></div><div id="settingsLineList" class="tag-list-wrap"></div></div>
+      <div class="card"><h2>👤 Quản lý danh sách Auditor</h2><div class="filter-bar"><input type="text" id="newAuditorInput" placeholder="Nhập tên Auditor..." style="flex:1;"><button type="button" onclick="addMasterAuditor()">+ Thêm Auditor</button></div><div id="settingsAuditorList" class="tag-list-wrap"></div></div>
+    </div>
+    <div class="card"><h2>📅 Quản lý Ngày nghỉ (Tự động loại bỏ khi tạo lịch)</h2><div class="filter-bar"><label style="font-size:13px;">Từ ngày: <input type="date" id="newHolidayStartInput"></label><label style="font-size:13px;">Đến ngày: <input type="date" id="newHolidayEndInput"></label><input type="text" id="newHolidayNameInput" placeholder="Lý do nghỉ..." style="flex:1; min-width:180px;"><button type="button" onclick="addCompanyHoliday()">+ Thêm ngày nghỉ</button></div><div id="settingsHolidayList" class="tag-list-wrap"></div></div>
+    <div class="card"><h2>🛡️ Phân công Line phụ trách & Email nhắc nhở</h2><div class="filter-bar" style="margin-bottom:10px;"><input type="text" id="ccManagerEmailInput" value="tnguyenthanh02@lear.com" style="flex:1;" onchange="saveCcManagerEmails(this.value)"><button type="button" onclick="triggerSendReminderEmailsNow()">📧 Gửi Email nhắc ngay</button></div><div id="settingsManagedMatrix" class="tableWrap"></div></div>
+    <div class="card"><h2>📝 Quản lý câu hỏi Checklist 5S (<span id="settingsQCount">17</span> câu)</h2><div class="filter-bar"><input type="text" id="newQuestionInput" placeholder="Nhập câu hỏi mới..." style="flex:1;"><button type="button" onclick="addChecklistQuestion()">+ Thêm câu hỏi</button></div><div id="settingsQuestionList" class="tableWrap"></div></div>
+  </div>
+</div>
+    <script  src="./script.js"></script>
+
+  </body>
+  
+</html>
