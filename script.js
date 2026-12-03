@@ -330,7 +330,7 @@ window.saveToGoogleSheet = function (isAdminReplace) {
   }
 };
 // =========================================================================
-// [HÀM TẢI & GIỮ ẢNH KHI F5] Áp dụng dữ liệu từ Google Sheet và chống mất ảnh
+// [HÀM TẢI & GIỮ ẢNH + KHÔNG LÀM MẤT PHIẾU ĐANG CHẤM] Đồng bộ Google Sheet
 // =========================================================================
 function applyLoadedSheetPayload(data, isSilent) {
   if (data && (Array.isArray(data.scheduleData) || data.configData)) {
@@ -357,7 +357,7 @@ function applyLoadedSheetPayload(data, isSilent) {
     saveLocalCache();
   }
 
-  // 5. Cập nhật lại toàn bộ giao diện, bộ lọc và biểu đồ
+  // 5. Cập nhật bộ lọc, biểu đồ (CHỈ vẽ lại Checklist nếu KHÔNG đang chấm điểm)
   updateScheduleCreatedRangeBanner();
   refreshAutoScheduleDropdowns();
   buildFilters();
@@ -366,7 +366,13 @@ function applyLoadedSheetPayload(data, isSilent) {
   buildPendingAlertFilters();
   buildScoreFilters();
   refreshChecklistQuickSelector();
-  renderChecklist();
+
+  const chkPage = document.getElementById("checklist");
+  const isEvaluatingNow = currentAuditId !== null || (chkPage && !chkPage.classList.contains("hidden"));
+  if (!isEvaluatingNow) {
+    renderChecklist();
+  }
+
   renderFeedbackPage();
   renderSettingsPage();
   window.applyFilters();
