@@ -1487,17 +1487,45 @@ window.handleThumbLoadFallback = function (imgEl, rawSrc) {
   }
 };
 
+function extractDriveIdSafe(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  if (/^[a-zA-Z0-9_-]{25,}$/.test(s)) return s;
+  const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
+  return m ? (m[1] || m[2] || m[3] || "") : "";
+}
+
+function makeDriveThumbUrl(fileId) {
+  return "https://drive." + "://google.com" + fileId + "&sz=w1000";
+}
+
+window.handleThumbLoadFallback = function (imgEl, fileId) {
+  if (!imgEl || !fileId) {
+    if (imgEl && imgEl.parentNode) imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
+    return;
+  }
+  const step = Number(imgEl.getAttribute("data-retry") || "0");
+  if (step === 0) {
+    imgEl.setAttribute("data-retry", "1");
+    imgEl.src = "https://lh3." + "://googleusercontent.com" + fileId;
+  } else if (step === 1) {
+    imgEl.setAttribute("data-retry", "2");
+    imgEl.src = "https://drive." + "://google.com" + fileId;
+  } else if (imgEl.parentNode) {
+    imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
+  }
+};
+
 function buildSafeThumbHtml(imgSrc, caption, isMob) {
   const s = String(imgSrc || "").trim();
-  const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
-  const fileId = m ? (m[1] || m[2] || m[3] || "") : "";
-  const resolved = s.startsWith("data:image/")
-    ? s
-    : (fileId ? ("https://google.com" + fileId + "&sz=w1000") : resolveDisplayImageUrl(s));
   const slotCls = isMob ? "ol-photo-frame" : "ol-img-slot";
-  if (!resolved) {
+  if (!s) {
     return '<div class="' + slotCls + '"><span class="ol-no-img">Chưa có ảnh</span></div>';
   }
+  const fileId = extractDriveIdSafe(s);
+  const resolved = s.startsWith("data:image/")
+    ? s
+    : (fileId ? makeDriveThumbUrl(fileId) : resolveDisplayImageUrl(s));
   return '<div class="' + slotCls + '" onclick="viewFullImage(\'' + resolved + '\', \'' + caption + '\')">' +
     '<img src="' + resolved + '" referrerpolicy="no-referrer" class="ol-thumb" ' +
     'onerror="handleThumbLoadFallback(this, \'' + fileId + '\')">' +
