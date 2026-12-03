@@ -329,12 +329,35 @@ window.saveToGoogleSheet = function (isAdminReplace) {
     if (btn) btn.textContent = "❌ Lỗi lưu Sheet";
   }
 };
+// =========================================================================
+// [HÀM TẢI & GIỮ ẢNH KHI F5] Áp dụng dữ liệu từ Google Sheet và chống mất ảnh
+// =========================================================================
 function applyLoadedSheetPayload(data, isSilent) {
   if (data && (Array.isArray(data.scheduleData) || data.configData)) {
+    // 1. Lưu tạm bản đồ ảnh trước/sau hiện có trong bộ nhớ để chống mất ảnh khi F5
+    const prevOpenMap = new Map();
+    openListData.forEach(function (x) {
+      prevOpenMap.set(x.uid, x);
+    });
+
+    // 2. Chuẩn hóa dữ liệu mới tải từ Google Sheet về
     normalizeSyncedPayload(data);
+
+    // 3. Khôi phục lại link ảnh hoặc ảnh Base64 nếu trên Sheet chưa kịp trả về
+    openListData.forEach(function (item) {
+      const old = prevOpenMap.get(item.uid);
+      if (old) {
+        if (!item.image && old.image) item.image = old.image;
+        if (!item.afterImage && old.afterImage) item.afterImage = old.afterImage;
+      }
+    });
+
+    // 4. Đồng bộ lại danh sách Open List và lưu vào bộ nhớ đệm trình duyệt
     syncOpenListFromSchedules();
     saveLocalCache();
   }
+
+  // 5. Cập nhật lại toàn bộ giao diện, bộ lọc và biểu đồ
   updateScheduleCreatedRangeBanner();
   refreshAutoScheduleDropdowns();
   buildFilters();
@@ -348,21 +371,33 @@ function applyLoadedSheetPayload(data, isSilent) {
   renderSettingsPage();
   window.applyFilters();
   window.updateDashboard();
+
   const btn = document.getElementById("btnSyncCloud");
   if (btn && !isSilent) {
     btn.textContent = "✅ Đã đồng bộ (" + scheduleData.length + " lịch)";
-    setTimeout(function () { btn.textContent = "🔄 Đồng bộ Sheet"; }, 2500);
+    setTimeout(function () {
+      btn.textContent = "🔄 Đồng bộ Sheet";
+    }, 2500);
   }
 }
 
+// =========================================================================
+// [HÀM GỬI YÊU CẦU TẢI SHEET] Tải dữ liệu mới nhất từ Google Sheet về Web
+// =========================================================================
 window.loadFromGoogleSheet = function (isSilent) {
   if (!GOOGLE_SHEET_API_URL || isSyncingNow) return;
   isSyncingNow = true;
   const btn = document.getElementById("btnSyncCloud");
   if (btn && !isSilent) btn.textContent = "⏳ Đang tải...";
+
   fetch(GOOGLE_SHEET_API_URL + "?t=" + Date.now())
-    .then(function (r) { return r.json(); })
-    .then(function (d) { isSyncingNow = false; applyLoadedSheetPayload(d, isSilent); })
+    .then(function (r) {
+      return r.json();
+    })
+    .then(function (d) {
+      isSyncingNow = false;
+      applyLoadedSheetPayload(d, isSilent);
+    })
     .catch(function () {
       isSyncingNow = false;
       if (btn && !isSilent) btn.textContent = "🔄 Đồng bộ Sheet";
