@@ -19,8 +19,11 @@ window.toggleThemeMode = function () {
 };
 
 applySavedTheme();
-const GOOGLE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycbyznNN4zdxHOovkuyaW0fen-7wsj8CDkdwwxC68IgK0zIsADm88ivhqtiCQN5r9b817Kw/exec";
-const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V30";
+const GOOGLE_SHEET_API_URL =
+  "https://script." +
+  "://google.com" +
+  "AKfycbyznNN4zdxHOovkuyaW0fen-7wsj8CDkdwwxC68IgK0zIsADm88ivhqtiCQN5r9b817Kw/exec";
+const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V32";
 const DRAFT_CACHE_KEY = "AUDIT_5S_CHECKLIST_DRAFT_V1";
 
 let scheduleData = [];
@@ -121,19 +124,34 @@ function normalizeSheetDate(rawVal) {
     const dd = String(p.slice(0, 1).shift()).padStart(2, "0");
     const mm = String(p.slice(1, 2).shift()).padStart(2, "0");
     const yyyy = String(p.slice(2, 3).shift());
-    return {
-      dateStr: dd + "/" + mm + "/" + yyyy,
-      isoDate: yyyy + "-" + mm + "-" + dd
-    };
+    return { dateStr: dd + "/" + mm + "/" + yyyy, isoDate: yyyy + "-" + mm + "-" + dd };
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
     const p = s.split("-");
-    const dd = p.slice(2, 3).shift();
-    const mm = p.slice(1, 2).shift();
-    const yyyy = p.slice(0, 1).shift();
-    return { dateStr: dd + "/" + mm + "/" + yyyy, isoDate: s };
+    return { dateStr: p.slice(2, 3).shift() + "/" + p.slice(1, 2).shift() + "/" + p.slice(0, 1).shift(), isoDate: s };
   }
   return { dateStr: s, isoDate: "" };
+}
+
+function extractDriveIdSafe(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  if (/^[a-zA-Z0-9_-]{25,}$/.test(s)) return s;
+  const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
+  return m ? (m[1] || m[2] || m[3] || "") : "";
+}
+
+function makeDriveThumbUrl(fileId) {
+  return "https://drive." + "://google.com" + fileId + "&sz=w1000";
+}
+
+function resolveDisplayImageUrl(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  if (s.startsWith("data:image/")) return s;
+  const fileId = extractDriveIdSafe(s);
+  if (fileId) return makeDriveThumbUrl(fileId);
+  return s;
 }
 function normalizeSyncedPayload(data) {
   if (!data) return;
@@ -215,30 +233,6 @@ function normalizeSyncedPayload(data) {
     });
   }
 }
-function extractGoogleDriveFileId(rawUrl) {
-  const s = String(rawUrl || "").trim();
-  if (!s) return "";
-  const rx1 = /\/file\/d\/([a-zA-Z0-9_-]+)/.exec(s);
-  if (rx1) return rx1.pop();
-  const rx2 = /\/d\/([a-zA-Z0-9_-]+)/.exec(s);
-  if (rx2) return rx2.pop();
-  const rx3 = /[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
-  if (rx3) return rx3.pop();
-  return "";
-}
-
-function resolveDisplayImageUrl(rawUrl) {
-  const s = String(rawUrl || "").trim();
-  if (!s) return "";
-  if (s.startsWith("data:image/")) return s;
-  const fileId = extractGoogleDriveFileId(s);
-  if (fileId) {
-    return "https://google.com" + fileId + "&sz=w1000";
-  }
-  return s;
-}
-
-
 function compressImageToBase64(file, cb) {
   if (!file) return;
   const maxW = 340, objUrl = URL.createObjectURL(file), img = new Image();
@@ -250,13 +244,15 @@ function compressImageToBase64(file, cb) {
     c.height = Math.max(1, h);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     const dataUrl = c.toDataURL("image/jpeg", 0.45);
-    c.width = 0; c.height = 0;
+    c.width = 0;
+    c.height = 0;
     URL.revokeObjectURL(objUrl);
     cb(dataUrl);
   };
   img.onerror = function () { URL.revokeObjectURL(objUrl); };
   img.src = objUrl;
 }
+
 function getMasterConfigSnapshot() {
   return {
     lines: defaultMasterLines,
@@ -1467,38 +1463,6 @@ window.viewFullImage = function (src, caption) {
     '<button type="button" style="margin-top:14px;background:#ef4444;color:#fff;border:none;padding:8px 20px;border-radius:8px;font-weight:bold;">✕ Đóng</button>';
   modal.style.display = "flex";
 };
-window.handleThumbLoadFallback = function (imgEl, rawSrc) {
-  if (!imgEl) return;
-  const s = String(rawSrc || "").trim();
-  const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
-  const fileId = m ? (m[1] || m[2] || m[3] || "") : "";
-  const step = Number(imgEl.getAttribute("data-retry") || "0");
-  if (step === 0 && fileId) {
-    imgEl.setAttribute("data-retry", "1");
-    imgEl.src = "https://google.com" + fileId + "&sz=w1000";
-  } else if (step === 1 && fileId) {
-    imgEl.setAttribute("data-retry", "2");
-    imgEl.src = "https://googleusercontent.com" + fileId;
-  } else if (step === 2 && fileId) {
-    imgEl.setAttribute("data-retry", "3");
-    imgEl.src = "https://google.com" + fileId;
-  } else if (imgEl.parentNode) {
-    imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
-  }
-};
-
-function extractDriveIdSafe(rawUrl) {
-  const s = String(rawUrl || "").trim();
-  if (!s) return "";
-  if (/^[a-zA-Z0-9_-]{25,}$/.test(s)) return s;
-  const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
-  return m ? (m[1] || m[2] || m[3] || "") : "";
-}
-
-function makeDriveThumbUrl(fileId) {
-  return "https://drive." + "://google.com" + fileId + "&sz=w1000";
-}
-
 window.handleThumbLoadFallback = function (imgEl, fileId) {
   if (!imgEl || !fileId) {
     if (imgEl && imgEl.parentNode) imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
@@ -2221,6 +2185,7 @@ window.triggerSendReminderEmailsNow = function () {
     alert("✅ Đã kích hoạt gửi Email nhắc nhở thành công!");
   }, 1500);
 };
+
 window.addChecklistQuestion = function () {
   if (!requireAdminAuth("thêm câu hỏi")) return;
   const inp = document.getElementById("newQuestionInput");
@@ -2276,12 +2241,13 @@ window.loadExcel = function () {
   }
   if (window.XLSX) return parseExcelFile();
   const s = document.createElement("script");
-  s.src = "https://cloudflare.com";
+  s.src = "https://cdnjs." + "://cloudflare.com";
   s.onload = parseExcelFile;
   document.body.appendChild(s);
 };
+
 (function startVersionChecker() {
-  const BASE_VER = "2026.12.03.01";
+  const BASE_VER = "2026.12.03.02";
   let skippedVer = "";
 
   function checkNow() {
@@ -2303,7 +2269,7 @@ window.loadExcel = function () {
           "border-radius:14px;padding:15px;" +
           "box-shadow:0 16px 36px rgba(0,0,0,0.55);font-size:13px;line-height:1.45;";
 
-        const safeNotes = String(info.notes || "Cập nhật giao diện Aero Glass / Neon & tính năng mới")
+        const safeNotes = String(info.notes || "Cập nhật hiển thị ảnh Open List & tính năng mới")
           .replace(/\n/g, "<br>");
 
         box.innerHTML =
