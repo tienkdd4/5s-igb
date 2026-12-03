@@ -488,3 +488,38 @@ body.light-mode .danger-card {
 body.light-mode .danger-header h3 { color: #be123c !important; }
 body.light-mode .danger-table th { background: rgba(255, 228, 230, 0.85) !important; color: #9f1239 !important; }
 body.light-mode .danger-row td { background: rgba(255, 255, 255, 0.75) !important; color: #0f172a !important; }
+/* === TỐI ƯU VUỐT MƯỢT 120FPS TRÊN ĐIỆN THOẠI === */
+html, body {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  touch-action: pan-y;
+}
+body.light-mode {
+  background-attachment: scroll !important;
+}
+@media (max-width: 960px) {
+  body.light-mode header,
+  body.light-mode nav,
+  body.light-mode nav button,
+  body.light-mode .card,
+  body.light-mode .chart-card,
+  body.light-mode .ol-card,
+  body.light-mode .kpi-card,
+  body.light-mode .danger-card,
+  body.light-mode select,
+  body.light-mode input,
+  body.light-mode textarea,
+  body.light-mode .multi-week-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff !important;
+  }
+  .card, .kpi-card, .chart-card, .ol-card {
+    transform: translateZ(0);
+    will-change: auto;
+  }
+  .card:hover, .kpi-card:hover, .chart-card:hover {
+    transform: none !important;
+  }
+}
