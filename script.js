@@ -19,10 +19,7 @@ window.toggleThemeMode = function () {
 };
 
 applySavedTheme();
-const GOOGLE_SHEET_API_URL =
-  "https://script." +
-  "://google.com" +
-  "AKfycbyznNN4zdxHOovkuyaW0fen-7wsj8CDkdwwxC68IgK0zIsADm88ivhqtiCQN5r9b817Kw/exec";
+const GOOGLE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycbyznNN4zdxHOovkuyaW0fen-7wsj8CDkdwwxC68IgK0zIsADm88ivhqtiCQN5r9b817Kw/exec";
 const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V32";
 const DRAFT_CACHE_KEY = "AUDIT_5S_CHECKLIST_DRAFT_V1";
 
