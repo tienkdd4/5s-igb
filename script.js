@@ -2342,6 +2342,9 @@ window.loadExcel = function () {
   setTimeout(checkNow, 2500);
   setInterval(checkNow, 15000);
 })();
+// =========================================================================
+// [HÀM CUỐI] KHỞI CHẠY & TỰ ĐỒNG BỘ MỖI 30S (CHỈ TẠM DỪNG KHI ĐANG Ở TAB CHECKLIST)
+// =========================================================================
 (function init() {
   updateAdminButtonUI();
   loadLocalCache();
@@ -2361,10 +2364,20 @@ window.loadExcel = function () {
   renderTable(scheduleData);
   window.applyOpenListFilters();
   window.updateDashboard();
+
+  // Tải dữ liệu lần đầu khi vừa mở trang
   window.loadFromGoogleSheet(false);
+
   // Tự động đồng bộ ngầm từ Google Sheet mỗi 30 giây (30000 ms)
   setInterval(function () {
-    if (!document.hidden) {
+    if (document.hidden) return;
+    const chkPage = document.getElementById("checklist");
+    const isOnChecklistTab = chkPage && !chkPage.classList.contains("hidden");
+    const activeTag = document.activeElement ? document.activeElement.tagName : "";
+    const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+
+    // Chỉ tạm dừng khi người dùng đang mở tab Checklist để chấm hoặc đang gõ phím
+    if (!isOnChecklistTab && !isTyping) {
       window.loadFromGoogleSheet(true);
     }
   }, 30000);
