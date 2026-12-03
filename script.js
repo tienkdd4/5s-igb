@@ -2321,4 +2321,10 @@ window.loadExcel = function () {
   window.applyOpenListFilters();
   window.updateDashboard();
   window.loadFromGoogleSheet(false);
+  // Tự động đồng bộ ngầm từ Google Sheet mỗi 30 giây (30000 ms)
+  setInterval(function () {
+    if (!document.hidden) {
+      window.loadFromGoogleSheet(true);
+    }
+  }, 30000);
 })();
