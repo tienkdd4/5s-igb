@@ -560,3 +560,12 @@ body.light-mode .matrix-check-lbl:has(input:checked) {
 body.light-mode .matrix-check-lbl:has(input:checked) span {
   color: #ffffff !important;
 }
+/* =========================================================================
+   [SỬA MÀU CHỮ THẺ AUDITOR CẢNH BÁO] Đổi chữ sang đỏ đậm nổi bật trên nền sáng
+   ========================================================================= */
+body.light-mode .auditor-red-pill {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border: 1.5px solid #e11d48 !important;
+  font-weight: 800 !important;
+}
