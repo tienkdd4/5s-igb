@@ -215,21 +215,29 @@ function normalizeSyncedPayload(data) {
     });
   }
 }
+function extractGoogleDriveFileId(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  const rx1 = /\/file\/d\/([a-zA-Z0-9_-]+)/.exec(s);
+  if (rx1) return rx1.pop();
+  const rx2 = /\/d\/([a-zA-Z0-9_-]+)/.exec(s);
+  if (rx2) return rx2.pop();
+  const rx3 = /[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
+  if (rx3) return rx3.pop();
+  return "";
+}
+
 function resolveDisplayImageUrl(rawUrl) {
-  let s = String(rawUrl || "").trim();
+  const s = String(rawUrl || "").trim();
   if (!s) return "";
   if (s.startsWith("data:image/")) return s;
-  if (s.startsWith("https://googleusercontent.com") && !s.includes("/d/")) {
-    s = s.replace("https://googleusercontent.com", "https://googleusercontent.com");
+  const fileId = extractGoogleDriveFileId(s);
+  if (fileId) {
+    return "https://google.com" + fileId + "&sz=w1000";
   }
-  const rx1 = /\/file\/d\/([a-zA-Z0-9_-]+)/.exec(s);
-  if (rx1) return "https://googleusercontent.com" + rx1.pop();
-  const rx2 = /\/d\/([a-zA-Z0-9_-]+)/.exec(s);
-  if (rx2) return "https://googleusercontent.com" + rx2.pop();
-  const rx3 = /[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
-  if (rx3) return "https://googleusercontent.com" + rx3.pop();
   return s;
 }
+
 
 function compressImageToBase64(file, cb) {
   if (!file) return;
@@ -1459,17 +1467,40 @@ window.viewFullImage = function (src, caption) {
     '<button type="button" style="margin-top:14px;background:#ef4444;color:#fff;border:none;padding:8px 20px;border-radius:8px;font-weight:bold;">✕ Đóng</button>';
   modal.style.display = "flex";
 };
+window.handleThumbLoadFallback = function (imgEl, rawSrc) {
+  if (!imgEl) return;
+  const s = String(rawSrc || "").trim();
+  const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
+  const fileId = m ? (m[1] || m[2] || m[3] || "") : "";
+  const step = Number(imgEl.getAttribute("data-retry") || "0");
+  if (step === 0 && fileId) {
+    imgEl.setAttribute("data-retry", "1");
+    imgEl.src = "https://google.com" + fileId + "&sz=w1000";
+  } else if (step === 1 && fileId) {
+    imgEl.setAttribute("data-retry", "2");
+    imgEl.src = "https://googleusercontent.com" + fileId;
+  } else if (step === 2 && fileId) {
+    imgEl.setAttribute("data-retry", "3");
+    imgEl.src = "https://google.com" + fileId;
+  } else if (imgEl.parentNode) {
+    imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
+  }
+};
+
 function buildSafeThumbHtml(imgSrc, caption, isMob) {
-  const resolved = resolveDisplayImageUrl(imgSrc);
+  const s = String(imgSrc || "").trim();
+  const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
+  const fileId = m ? (m[1] || m[2] || m[3] || "") : "";
+  const resolved = s.startsWith("data:image/")
+    ? s
+    : (fileId ? ("https://google.com" + fileId + "&sz=w1000") : resolveDisplayImageUrl(s));
   const slotCls = isMob ? "ol-photo-frame" : "ol-img-slot";
   if (!resolved) {
     return '<div class="' + slotCls + '"><span class="ol-no-img">Chưa có ảnh</span></div>';
   }
-  const rxId = /\/d\/([a-zA-Z0-9_-]+)/.exec(resolved);
-  const fallbackUrl = rxId ? ("https://google.com" + rxId.pop() + "&sz=w800") : resolved;
   return '<div class="' + slotCls + '" onclick="viewFullImage(\'' + resolved + '\', \'' + caption + '\')">' +
     '<img src="' + resolved + '" referrerpolicy="no-referrer" class="ol-thumb" ' +
-    'onerror="if(this.src!==\'' + fallbackUrl + '\'){this.src=\'' + fallbackUrl + '\';}else{this.parentNode.innerHTML=\'<span class=ol-no-img>Lỗi tải ảnh</span>\';}">' +
+    'onerror="handleThumbLoadFallback(this, \'' + fileId + '\')">' +
     "</div>";
 }
 function renderOpenListTable(data) {
