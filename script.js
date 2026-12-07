@@ -1,3 +1,6 @@
+// =========================================================================
+// [HÀM GIAO DIỆN] Bật/tắt chế độ Sáng (Aero Glass) và Tối (Neon Cyberpunk)
+// =========================================================================
 let isLightTheme = localStorage.getItem("AUDIT_5S_LIGHT_MODE") !== "0";
 
 function applySavedTheme() {
@@ -19,8 +22,11 @@ window.toggleThemeMode = function () {
 };
 
 applySavedTheme();
-const GOOGLE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycbyznNN4zdxHOovkuyaW0fen-7wsj8CDkdwwxC68IgK0zIsADm88ivhqtiCQN5r9b817Kw/exec";
-const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V32";
+// =========================================================================
+// [CẤU HÌNH API & BIẾN TOÀN CỤC] Kết nối Google Apps Script của bạn
+// =========================================================================
+const GOOGLE_SHEET_API_URL ="https://script.google.com/macros/s/AKfycbwCkk0zHbDYAw-kLK0sr9Z5vLhXy9SnyedGd0d6ymBvAd7y9G0rwRHz8kCWzTomiV8cBA/exec";
+const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V36";
 const DRAFT_CACHE_KEY = "AUDIT_5S_CHECKLIST_DRAFT_V1";
 
 let scheduleData = [];
@@ -35,6 +41,9 @@ let ccManagerEmails = "tnguyenthanh02@lear.com";
 let companyHolidays = [];
 let scoreTargetPercent = Number(localStorage.getItem("AUDIT_5S_TARGET_PCT")) || 75;
 let isAdminUnlocked = sessionStorage.getItem("AUDIT_5S_ADMIN_OK") === "1";
+// =========================================================================
+// [HÀM KHÓA TRƯỚC NGÀY] Chặn mở phiếu nếu ngày lịch lớn hơn ngày hôm nay
+// =========================================================================
 function getTodayIsoStr() {
   const now = new Date();
   return (
@@ -51,6 +60,9 @@ function isFutureAuditDate(isoDateStr) {
   if (!s) return false;
   return s > getTodayIsoStr();
 }
+// =========================================================================
+// [HÀM QUẢN TRỊ ADMIN] Mở khóa, khóa phiên & đổi mật khẩu Admin
+// =========================================================================
 function updateAdminButtonUI() {
   const btn = document.getElementById("btnAdminLock");
   if (!btn) return;
@@ -69,11 +81,11 @@ function updateAdminButtonUI() {
 
 function requireAdminAuth(actionLabel) {
   if (isAdminUnlocked) return true;
-  const msg =
+  const entered = prompt(
     "🔐 Yêu cầu quyền Admin\nNhập mật khẩu (mặc định: admin5s) để " +
-    (actionLabel || "thao tác") +
-    ":";
-  const entered = prompt(msg);
+      (actionLabel || "thao tác") +
+      ":"
+  );
   if (entered === null) return false;
   if (String(entered).trim() === String(adminPassword).trim()) {
     isAdminUnlocked = true;
@@ -84,6 +96,7 @@ function requireAdminAuth(actionLabel) {
   alert("❌ Mật khẩu không chính xác!");
   return false;
 }
+
 window.toggleAdminAuth = function () {
   if (isAdminUnlocked) window.lockAdminSession();
   else if (requireAdminAuth("mở khóa Admin")) {
@@ -113,6 +126,9 @@ window.changeAdminPassword = function () {
   window.saveToGoogleSheet(false);
   alert("✅ Đã cập nhật mật khẩu Admin mới!");
 };
+// =========================================================================
+// [HÀM XỬ LÝ NGÀY & ẢNH] Hỗ trợ ảnh Base64 lưu thẳng Sheet & link Drive cũ
+// =========================================================================
 function normalizeSheetDate(rawVal) {
   if (!rawVal) return { dateStr: "", isoDate: "" };
   const s = String(rawVal).trim();
@@ -125,21 +141,24 @@ function normalizeSheetDate(rawVal) {
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
     const p = s.split("-");
-    return { dateStr: p.slice(2, 3).shift() + "/" + p.slice(1, 2).shift() + "/" + p.slice(0, 1).shift(), isoDate: s };
+    return {
+      dateStr: p.slice(2, 3).shift() + "/" + p.slice(1, 2).shift() + "/" + p.slice(0, 1).shift(),
+      isoDate: s
+    };
   }
   return { dateStr: s, isoDate: "" };
 }
 
 function extractDriveIdSafe(rawUrl) {
   const s = String(rawUrl || "").trim();
-  if (!s) return "";
+  if (!s || s.startsWith("data:image/")) return "";
   if (/^[a-zA-Z0-9_-]{25,}$/.test(s)) return s;
   const m = /\/file\/d\/([a-zA-Z0-9_-]+)|\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
   return m ? (m[1] || m[2] || m[3] || "") : "";
 }
 
 function makeDriveThumbUrl(fileId) {
-  return "https://drive." + "://google.com" + fileId + "&sz=w1000";
+  return "https://drive." + "https://google.com" + fileId + "&sz=w1000";
 }
 
 function resolveDisplayImageUrl(rawUrl) {
@@ -150,14 +169,51 @@ function resolveDisplayImageUrl(rawUrl) {
   if (fileId) return makeDriveThumbUrl(fileId);
   return s;
 }
+// =========================================================================
+// [HÀM NÉN ẢNH SIÊU NHẸ] Đảm bảo chuỗi ảnh < 38.000 ký tự để lưu vào 1 ô Sheet
+// =========================================================================
+function compressImageToBase64(file, cb) {
+  if (!file) return;
+  const objUrl = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = function () {
+    let maxW = 320;
+    let quality = 0.48;
+    let w = img.width;
+    let h = img.height;
+    if (w > maxW) {
+      h = Math.round((h * maxW) / w);
+      w = maxW;
+    }
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, w);
+    c.height = Math.max(1, h);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+
+    let dataUrl = c.toDataURL("image/jpeg", quality);
+    while (dataUrl.length > 38000 && quality > 0.18) {
+      quality -= 0.08;
+      dataUrl = c.toDataURL("image/jpeg", quality);
+    }
+    c.width = 0;
+    c.height = 0;
+    URL.revokeObjectURL(objUrl);
+    cb(dataUrl);
+  };
+  img.onerror = function () {
+    URL.revokeObjectURL(objUrl);
+  };
+  img.src = objUrl;
+}
+// =========================================================================
+// [HÀM CHUẨN HÓA DỮ LIỆU SHEET] Nạp cấu hình, phản hồi, lịch & Open List
+// =========================================================================
 function normalizeSyncedPayload(data) {
   if (!data) return;
   if (data.configData) {
     const cfg = data.configData;
     if (cfg.adminPassword) adminPassword = String(cfg.adminPassword);
-    if (cfg.auditorEmails && typeof cfg.auditorEmails === "object") {
-      auditorEmails = cfg.auditorEmails;
-    }
+    if (cfg.auditorEmails && typeof cfg.auditorEmails === "object") auditorEmails = cfg.auditorEmails;
     if (cfg.ccEmails) ccManagerEmails = String(cfg.ccEmails);
     if (Array.isArray(cfg.holidays)) companyHolidays = cfg.holidays;
     if (Array.isArray(cfg.feedbacks)) feedbackListData = cfg.feedbacks;
@@ -168,9 +224,7 @@ function normalizeSyncedPayload(data) {
     if (Array.isArray(cfg.auditors) && cfg.auditors.length) {
       defaultMasterAuditors.splice(0, defaultMasterAuditors.length, ...cfg.auditors);
     }
-    if (cfg.managedLines && typeof cfg.managedLines === "object") {
-      auditorManagedLines = cfg.managedLines;
-    }
+    if (cfg.managedLines && typeof cfg.managedLines === "object") auditorManagedLines = cfg.managedLines;
     if (Array.isArray(cfg.questions) && cfg.questions.length) {
       checklistQuestions.splice(0, checklistQuestions.length, ...cfg.questions);
     }
@@ -185,12 +239,8 @@ function normalizeSyncedPayload(data) {
       if (typeof fail === "string") { try { fail = JSON.parse(fail); } catch (e) { fail = {}; } }
       const st = String(item.status || "Chưa đánh giá").trim();
       const pc = Number(item.passCount) || 0;
-      let sp = (item.scorePercent === "" || item.scorePercent === null || item.scorePercent === undefined)
-        ? null
-        : Number(item.scorePercent);
-      if (st === "Hoàn thành" && (sp === null || isNaN(sp))) {
-        sp = Number(((pc / totalQ) * 100).toFixed(1));
-      }
+      let sp = (item.scorePercent === "" || item.scorePercent === null || item.scorePercent === undefined) ? null : Number(item.scorePercent);
+      if (st === "Hoàn thành" && (sp === null || isNaN(sp))) sp = Number(((pc / totalQ) * 100).toFixed(1));
       return Object.assign({}, item, {
         id: Number(item.id),
         date: norm.dateStr || String(item.date || "").trim(),
@@ -206,9 +256,7 @@ function normalizeSyncedPayload(data) {
         passCount: pc,
         scorePercent: sp
       });
-    }).sort(function (a, b) {
-      return a.isoDate !== b.isoDate ? a.isoDate.localeCompare(b.isoDate) : a.id - b.id;
-    });
+    }).sort(function (a, b) { return a.isoDate !== b.isoDate ? a.isoDate.localeCompare(b.isoDate) : a.id - b.id; });
   }
   if (Array.isArray(data.openListData)) {
     openListData = data.openListData.map(function (item) {
@@ -230,26 +278,9 @@ function normalizeSyncedPayload(data) {
     });
   }
 }
-function compressImageToBase64(file, cb) {
-  if (!file) return;
-  const maxW = 340, objUrl = URL.createObjectURL(file), img = new Image();
-  img.onload = function () {
-    let w = img.width, h = img.height;
-    if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
-    const c = document.createElement("canvas");
-    c.width = Math.max(1, w);
-    c.height = Math.max(1, h);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    const dataUrl = c.toDataURL("image/jpeg", 0.45);
-    c.width = 0;
-    c.height = 0;
-    URL.revokeObjectURL(objUrl);
-    cb(dataUrl);
-  };
-  img.onerror = function () { URL.revokeObjectURL(objUrl); };
-  img.src = objUrl;
-}
-
+// =========================================================================
+// [HÀM BỘ NHỚ ĐỆM TRÌNH DUYỆT] Lưu và đọc nhanh dữ liệu từ LocalStorage
+// =========================================================================
 function getMasterConfigSnapshot() {
   return {
     lines: defaultMasterLines,
@@ -286,6 +317,9 @@ function loadLocalCache() {
     return false;
   }
 }
+// =========================================================================
+// [HÀM LƯU GOOGLE SHEET] Đẩy toàn bộ Lịch, Ảnh nén, Open List & Phản hồi lên Sheet
+// =========================================================================
 window.saveToGoogleSheet = function (isAdminReplace) {
   saveLocalCache();
   if (!GOOGLE_SHEET_API_URL) return;
@@ -330,20 +364,13 @@ window.saveToGoogleSheet = function (isAdminReplace) {
   }
 };
 // =========================================================================
-// [HÀM TẢI & GIỮ ẢNH + KHÔNG LÀM MẤT PHIẾU ĐANG CHẤM] Đồng bộ Google Sheet
+// [HÀM TẢI & ĐỒNG BỘ] Bảo toàn ảnh khi F5 & không làm mới khi đang ở tab Checklist
 // =========================================================================
 function applyLoadedSheetPayload(data, isSilent) {
   if (data && (Array.isArray(data.scheduleData) || data.configData)) {
-    // 1. Lưu tạm bản đồ ảnh trước/sau hiện có trong bộ nhớ để chống mất ảnh khi F5
     const prevOpenMap = new Map();
-    openListData.forEach(function (x) {
-      prevOpenMap.set(x.uid, x);
-    });
-
-    // 2. Chuẩn hóa dữ liệu mới tải từ Google Sheet về
+    openListData.forEach(function (x) { prevOpenMap.set(x.uid, x); });
     normalizeSyncedPayload(data);
-
-    // 3. Khôi phục lại link ảnh hoặc ảnh Base64 nếu trên Sheet chưa kịp trả về
     openListData.forEach(function (item) {
       const old = prevOpenMap.get(item.uid);
       if (old) {
@@ -351,13 +378,9 @@ function applyLoadedSheetPayload(data, isSilent) {
         if (!item.afterImage && old.afterImage) item.afterImage = old.afterImage;
       }
     });
-
-    // 4. Đồng bộ lại danh sách Open List và lưu vào bộ nhớ đệm trình duyệt
     syncOpenListFromSchedules();
     saveLocalCache();
   }
-
-  // 5. Cập nhật bộ lọc, biểu đồ (CHỈ vẽ lại Checklist nếu KHÔNG đang chấm điểm)
   updateScheduleCreatedRangeBanner();
   refreshAutoScheduleDropdowns();
   buildFilters();
@@ -368,47 +391,36 @@ function applyLoadedSheetPayload(data, isSilent) {
   refreshChecklistQuickSelector();
 
   const chkPage = document.getElementById("checklist");
-  const isEvaluatingNow = currentAuditId !== null || (chkPage && !chkPage.classList.contains("hidden"));
-  if (!isEvaluatingNow) {
-    renderChecklist();
-  }
+  const isOnChecklistTab = chkPage && !chkPage.classList.contains("hidden");
+  if (!isOnChecklistTab) renderChecklist();
 
   renderFeedbackPage();
   renderSettingsPage();
   window.applyFilters();
   window.updateDashboard();
-
   const btn = document.getElementById("btnSyncCloud");
   if (btn && !isSilent) {
     btn.textContent = "✅ Đã đồng bộ (" + scheduleData.length + " lịch)";
-    setTimeout(function () {
-      btn.textContent = "🔄 Đồng bộ Sheet";
-    }, 2500);
+    setTimeout(function () { btn.textContent = "🔄 Đồng bộ Sheet"; }, 2500);
   }
 }
 
-// =========================================================================
-// [HÀM GỬI YÊU CẦU TẢI SHEET] Tải dữ liệu mới nhất từ Google Sheet về Web
-// =========================================================================
 window.loadFromGoogleSheet = function (isSilent) {
   if (!GOOGLE_SHEET_API_URL || isSyncingNow) return;
   isSyncingNow = true;
   const btn = document.getElementById("btnSyncCloud");
   if (btn && !isSilent) btn.textContent = "⏳ Đang tải...";
-
   fetch(GOOGLE_SHEET_API_URL + "?t=" + Date.now())
-    .then(function (r) {
-      return r.json();
-    })
-    .then(function (d) {
-      isSyncingNow = false;
-      applyLoadedSheetPayload(d, isSilent);
-    })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { isSyncingNow = false; applyLoadedSheetPayload(d, isSilent); })
     .catch(function () {
       isSyncingNow = false;
       if (btn && !isSilent) btn.textContent = "🔄 Đồng bộ Sheet";
     });
 };
+// =========================================================================
+// [DANH MỤC GỐC] 9 Line, 17 Auditor, Bảng phân công & 17 tiêu chí 5S
+// =========================================================================
 const defaultMasterLines = [
   "Stitching", "Taping", "W/H + ITCU", "HOD manual",
   "HOD Semi-Auto", "Soldering+ Punching", "EOL", "HOD Assembly", "SBR +Lumbar"
@@ -459,6 +471,9 @@ const checklist5sGroups = {
   11: "4S – SĂN SÓC, NHÃN MÁC & BẢO HỘ (Seiketsu)",
   14: "5S – SẴN SÀNG, KỶ LUẬT & DỤNG CỤ (Shitsuke)"
 };
+// =========================================================================
+// [TAB PHẢN HỒI] Hiển thị danh sách, gửi báo lỗi mới & cập nhật trạng thái
+// =========================================================================
 function renderFeedbackPage() {
   const dateInp = document.getElementById("fbDateInput");
   if (dateInp && !dateInp.value) dateInp.value = getTodayIsoStr();
@@ -491,6 +506,7 @@ function renderFeedbackPage() {
   });
   area.innerHTML = h + "</table></div>";
 }
+
 window.submitFeedbackItem = function () {
   const dInp = document.getElementById("fbDateInput");
   const uSel = document.getElementById("fbUserSelect");
@@ -504,12 +520,8 @@ window.submitFeedbackItem = function () {
   }
   const norm = normalizeSheetDate(iso);
   feedbackListData.push({
-    id: Date.now(),
-    date: norm.dateStr || iso,
-    isoDate: iso,
-    sender: sender || "Nhân viên",
-    content: content,
-    status: "Đang tiếp nhận"
+    id: Date.now(), date: norm.dateStr || iso, isoDate: iso,
+    sender: sender || "Nhân viên", content: content, status: "Đang tiếp nhận"
   });
   if (eInp) eInp.value = "";
   renderFeedbackPage();
@@ -533,6 +545,9 @@ window.deleteFeedbackItem = function (idx) {
   renderFeedbackPage();
   window.saveToGoogleSheet(false);
 };
+// =========================================================================
+// [CHECKLIST LIVE BAR] Hiệu ứng điểm bay, thanh tiến độ & tự lưu nháp
+// =========================================================================
 let checklistStateMap = {};
 
 function showCursorScoreToast(evt, isPass, qScorePct, currentTotalPct) {
@@ -573,6 +588,7 @@ function updateChecklistLiveBar() {
   }
   return { answered: answered, passCnt: passCnt, failCnt: failCnt, pct: pct };
 }
+
 function saveChecklistDraft() {
   if (currentAuditId === null) return;
   const fail = {};
@@ -609,6 +625,9 @@ function buildPicOptionsHtml(lineName, selectedPic) {
   });
   return html;
 }
+// =========================================================================
+// [BẢNG PHIẾU KIỂM TRA 5S] Render 17 câu hỏi, chọn Đạt/Không đạt & chụp ảnh lỗi
+// =========================================================================
 function renderChecklist(ansMap, failMap, lineName) {
   ansMap = ansMap || {};
   failMap = failMap || {};
@@ -645,6 +664,7 @@ function renderChecklist(ansMap, failMap, lineName) {
   tbody.innerHTML = html;
   updateChecklistLiveBar();
 }
+
 window.onSelectChecklistAnswer = function (evt, qNum, val) {
   const prevVal = checklistStateMap[qNum] || "";
   checklistStateMap[qNum] = val;
@@ -687,6 +707,9 @@ window.handleFailImage = function (qNum, el) {
     saveChecklistDraft();
   });
 };
+// =========================================================================
+// [CHUYỂN TRANG & LƯU CHECKLIST] Chặn mở trước ngày & lưu thẳng ảnh vào Sheet
+// =========================================================================
 function refreshChecklistQuickSelector() {
   const sel = document.getElementById("chkQuickAuditSelect");
   if (!sel) return;
@@ -724,6 +747,7 @@ window.showPage = function (page) {
   else if (page === "feedback") renderFeedbackPage();
   else if (page === "settings") renderSettingsPage();
 };
+
 window.openChecklistForAudit = function (id) {
   const item = scheduleData.find(function (x) { return x.id === id; });
   if (!item) return;
@@ -777,6 +801,7 @@ window.saveChecklist = function () {
     item.passCount = pass;
     item.scorePercent = pct;
   }
+  currentAuditId = null;
   syncOpenListFromSchedules();
   window.updateDashboard();
   window.saveToGoogleSheet(false);
@@ -784,6 +809,9 @@ window.saveChecklist = function () {
   window.applyFilters();
   window.showPage("schedule");
 };
+// =========================================================================
+// [BỘ CHỌN MULTI-SELECT] Menu thả xuống chọn nhiều Tháng / Tuần / Line
+// =========================================================================
 window.toggleWeekMenu = function (id) {
   document.querySelectorAll(".multi-week-dropdown").forEach(function (e) {
     if (e.id !== id) e.classList.add("hidden");
@@ -827,6 +855,7 @@ window.onMultiCheck = function (lId, lblId, cb, defText, unitName) {
   }
   if (typeof cb === "function") cb();
 };
+
 function getSelectedMulti(id) {
   const el = document.getElementById(id);
   return el ? Array.from(el.querySelectorAll("input:checked")).map(function (c) { return c.value; }) : [];
@@ -860,6 +889,9 @@ function renderManagedLineConfig() {
   });
   p.innerHTML = h;
 }
+// =========================================================================
+// [TẠO LỊCH TỰ ĐỘNG] Chia đều 9 Line, né Line phụ trách, bỏ CN & Ngày nghỉ
+// =========================================================================
 function renderAutoMultiSelect(lId, lblId, items, def) {
   const l = document.getElementById(lId);
   const lb = document.getElementById(lblId);
@@ -903,6 +935,7 @@ function refreshAutoScheduleDropdowns() {
   renderAutoMultiSelect("autoAuditorList", "autoAuditorLabel", getMergedMasterAuditors(), "Chọn Auditor");
   renderManagedLineConfig();
 }
+
 function getIsoWeekInfo(d0) {
   const d = new Date(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()));
   const dayNum = d.getUTCDay() || 7;
@@ -918,9 +951,7 @@ function shuffleArray(a) {
   const c = a.slice();
   for (let i = c.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    const t = c[i];
-    c[i] = c[j];
-    c[j] = t;
+    const t = c[i]; c[i] = c[j]; c[j] = t;
   }
   return c;
 }
@@ -930,130 +961,76 @@ window.generateAutoSchedule = function () {
   const s1 = document.getElementById("autoStartDate").value;
   const s2 = document.getElementById("autoEndDate").value;
   if (!s1 || !s2) { alert("Chọn Từ ngày và Đến ngày!"); return; }
-  const d1 = new Date(s1 + "T00:00:00");
-  const d2 = new Date(s2 + "T00:00:00");
+  const d1 = new Date(s1 + "T00:00:00"), d2 = new Date(s2 + "T00:00:00");
   if (d2 < d1) { alert("Đến ngày phải >= Từ ngày!"); return; }
-  const lines = getSelectedAutoItems("autoLineList");
-  const auds = getSelectedAutoItems("autoAuditorList");
+  const lines = getSelectedAutoItems("autoLineList"), auds = getSelectedAutoItems("autoAuditorList");
   if (!lines.length || !auds.length) { alert("Chọn ít nhất 1 Line và 1 Auditor!"); return; }
+
   const holidaySet = new Set(companyHolidays.map(function (h) { return h.date; }));
   const targetIsoSet = new Set();
   for (let d = new Date(d1); d <= d2; d.setDate(d.getDate() + 1)) {
     const isoStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    if (d.getDay() !== 0 && !holidaySet.has(isoStr)) {
-      targetIsoSet.add(isoStr);
-    }
+    if (d.getDay() !== 0 && !holidaySet.has(isoStr)) targetIsoSet.add(isoStr);
   }
-  if (!targetIsoSet.size) {
-    alert("⚠️ Toàn bộ khoảng ngày là Chủ nhật hoặc Ngày nghỉ!");
-    return;
-  }
-  const existingOverlaps = scheduleData.filter(function (x) {
-    return targetIsoSet.has(x.isoDate);
-  });
+  if (!targetIsoSet.size) { alert("⚠️ Toàn bộ khoảng ngày là Chủ nhật hoặc Ngày nghỉ!"); return; }
+  const existingOverlaps = scheduleData.filter(function (x) { return targetIsoSet.has(x.isoDate); });
   if (existingOverlaps.length > 0) {
     if (!confirm("⚠️ Khoảng ngày này đã có " + existingOverlaps.length + " lịch. Bạn có muốn TẠO ĐÈ không?")) return;
-    scheduleData = scheduleData.filter(function (x) {
-      return !targetIsoSet.has(x.isoDate);
-    });
+    scheduleData = scheduleData.filter(function (x) { return !targetIsoSet.has(x.isoDate); });
   }
   const wMap = new Map();
   for (let d = new Date(d1); d <= d2; d.setDate(d.getDate() + 1)) {
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yy = String(d.getFullYear());
+    const dd = String(d.getDate()).padStart(2, "0"), mm = String(d.getMonth() + 1).padStart(2, "0"), yy = String(d.getFullYear());
     const isoDateStr = yy + "-" + mm + "-" + dd;
     if (d.getDay() === 0 || holidaySet.has(isoDateStr)) continue;
-    const iso = getIsoWeekInfo(d);
-    const k = iso.isoYear + "_" + iso.weekStr;
+    const iso = getIsoWeekInfo(d), k = iso.isoYear + "_" + iso.weekStr;
     if (!wMap.has(k)) wMap.set(k, []);
-    wMap.get(k).push({
-      dateVal: dd + "/" + mm + "/" + yy,
-      isoDate: isoDateStr,
-      year: yy,
-      month: mm,
-      week: iso.weekStr
-    });
+    wMap.get(k).push({ dateVal: dd + "/" + mm + "/" + yy, isoDate: isoDateStr, year: yy, month: mm, week: iso.weekStr });
   }
   let maxId = scheduleData.reduce(function (m, x) { return Math.max(m, Number(x.id) || 0); }, 0);
-  const globalLineCnt = {};
-  lines.forEach(function (l) { globalLineCnt[l] = 0; });
+  const globalLineCnt = {}; lines.forEach(function (l) { globalLineCnt[l] = 0; });
   let addedCount = 0;
   wMap.forEach(function (days) {
-    const n = days.length;
-    const maxD = Math.ceil(auds.length / n);
-    const sAuds = shuffleArray(auds).sort(function (a, b) {
-      return (auditorManagedLines[b] || []).length - (auditorManagedLines[a] || []).length;
-    });
-    const usedL = days.map(function () { return new Set(); });
-    const dCnt = days.map(function () { return 0; });
-    const weekLineCnt = {};
-    lines.forEach(function (l) { weekLineCnt[l] = 0; });
+    const n = days.length, maxD = Math.ceil(auds.length / n);
+    const sAuds = shuffleArray(auds).sort(function (a, b) { return (auditorManagedLines[b] || []).length - (auditorManagedLines[a] || []).length; });
+    const usedL = days.map(function () { return new Set(); }), dCnt = days.map(function () { return 0; });
+    const weekLineCnt = {}; lines.forEach(function (l) { weekLineCnt[l] = 0; });
     sAuds.forEach(function (aud) {
       const mg = auditorManagedLines[aud] || [];
-      const idxs = shuffleArray(days.map(function (_, i) { return i; }))
-        .sort(function (a, b) { return dCnt[a] - dCnt[b]; });
+      const idxs = shuffleArray(days.map(function (_, i) { return i; })).sort(function (a, b) { return dCnt[a] - dCnt[b]; });
       for (let k = 0; k < idxs.length; k++) {
         const di = idxs[k];
         if (dCnt[di] >= maxD) continue;
-        let cands = lines.filter(function (l) {
-          return !mg.includes(l) && !usedL[di].has(l);
-        });
+        let cands = lines.filter(function (l) { return !mg.includes(l) && !usedL[di].has(l); });
         if (cands.length) {
-          cands = shuffleArray(cands).sort(function (a, b) {
-            return (weekLineCnt[a] - weekLineCnt[b]) || (globalLineCnt[a] - globalLineCnt[b]);
-          });
+          cands = shuffleArray(cands).sort(function (a, b) { return (weekLineCnt[a] - weekLineCnt[b]) || (globalLineCnt[a] - globalLineCnt[b]); });
           const ch = cands.slice().shift();
-          usedL[di].add(ch);
-          dCnt[di]++;
-          weekLineCnt[ch]++;
-          globalLineCnt[ch]++;
+          usedL[di].add(ch); dCnt[di]++; weekLineCnt[ch]++; globalLineCnt[ch]++;
           const inf = days[di];
           scheduleData.push({
-            id: ++maxId,
-            date: inf.dateVal,
-            isoDate: inf.isoDate,
-            year: inf.year,
-            month: inf.month,
-            week: inf.week,
-            line: ch,
-            auditor: aud,
-            status: "Chưa đánh giá",
-            results: {},
-            failDetails: {},
-            passCount: 0,
-            scorePercent: null
+            id: ++maxId, date: inf.dateVal, isoDate: inf.isoDate, year: inf.year, month: inf.month, week: inf.week,
+            line: ch, auditor: aud, status: "Chưa đánh giá", results: {}, failDetails: {}, passCount: 0, scorePercent: null
           });
-          addedCount++;
-          break;
+          addedCount++; break;
         }
       }
     });
   });
-  scheduleData.sort(function (a, b) {
-    return a.isoDate !== b.isoDate ? a.isoDate.localeCompare(b.isoDate) : a.line.localeCompare(b.line);
-  });
+  scheduleData.sort(function (a, b) { return a.isoDate !== b.isoDate ? a.isoDate.localeCompare(b.isoDate) : a.line.localeCompare(b.line); });
   refreshAllAfterScheduleChange();
   window.saveToGoogleSheet(true);
   alert("✅ Đã tạo " + addedCount + " lịch chia đều cho " + lines.length + " Line!");
 };
+// =========================================================================
+// [QUẢN LÝ LỊCH] Xóa lịch kèm điểm theo ngày, dọn kỳ cũ & sửa từng dòng lịch
+// =========================================================================
 window.deleteScheduleByRange = function () {
   if (!requireAdminAuth("xóa Lịch & Điểm theo ngày")) return;
-  const s1 = document.getElementById("autoStartDate").value;
-  const s2 = document.getElementById("autoEndDate").value;
-  if (!s1 || !s2 || s2 < s1) {
-    alert("⚠️ Chọn Từ ngày và Đến ngày hợp lệ!");
-    return;
-  }
-  const toDelete = scheduleData.filter(function (x) {
-    return x.isoDate && x.isoDate >= s1 && x.isoDate <= s2;
-  });
-  if (!toDelete.length) {
-    alert("ℹ️ Không có lịch nào trong khoảng ngày này.");
-    return;
-  }
-  const msg = "⚠️ Xóa vĩnh viễn " + toDelete.length + " lịch (kèm toàn bộ Điểm đánh giá & Open List liên quan) từ " + s1 + " đến " + s2 + "?";
-  if (!confirm(msg)) return;
+  const s1 = document.getElementById("autoStartDate").value, s2 = document.getElementById("autoEndDate").value;
+  if (!s1 || !s2 || s2 < s1) { alert("⚠️ Chọn Từ ngày và Đến ngày hợp lệ!"); return; }
+  const toDelete = scheduleData.filter(function (x) { return x.isoDate && x.isoDate >= s1 && x.isoDate <= s2; });
+  if (!toDelete.length) { alert("ℹ️ Không có lịch nào trong khoảng ngày này."); return; }
+  if (!confirm("⚠️ Xóa vĩnh viễn " + toDelete.length + " lịch (kèm Điểm & Open List liên quan) từ " + s1 + " đến " + s2 + "?")) return;
   const delIds = new Set(toDelete.map(function (x) { return x.id; }));
   scheduleData = scheduleData.filter(function (x) { return !delIds.has(x.id); });
   openListData = openListData.filter(function (x) { return !delIds.has(x.auditId); });
@@ -1072,15 +1049,11 @@ window.deleteSingleSchedule = function (id) {
   refreshAllAfterScheduleChange();
   window.saveToGoogleSheet(true);
 };
+
 window.purgeAllOldAuditData = function () {
   if (!requireAdminAuth("xóa sạch toàn bộ dữ liệu cũ")) return;
-  const warnMsg =
-    "🚨 CẢNH BÁO: Thao tác này sẽ XÓA SẠCH 100% Lịch đánh giá, Điểm số và Open List hiện tại về 0 " +
-    "(vẫn giữ nguyên danh sách Line, Auditor & 17 câu hỏi).\nBạn chắc chắn muốn tiếp tục?";
-  if (!confirm(warnMsg)) return;
-  scheduleData = [];
-  openListData = [];
-  currentAuditId = null;
+  if (!confirm("🚨 XÓA SẠCH 100% Lịch, Điểm và Open List cũ (giữ lại danh mục Line, Auditor & 17 câu hỏi)?")) return;
+  scheduleData = []; openListData = []; currentAuditId = null;
   localStorage.removeItem(DRAFT_CACHE_KEY);
   refreshAllAfterScheduleChange();
   window.saveToGoogleSheet(true);
@@ -1088,33 +1061,24 @@ window.purgeAllOldAuditData = function () {
 };
 
 window.updateScheduleField = function (id, field, val) {
-  if (!requireAdminAuth("sửa Lịch")) {
-    window.applyFilters();
-    return;
-  }
+  if (!requireAdminAuth("sửa Lịch")) { window.applyFilters(); return; }
   const it = scheduleData.find(function (x) { return x.id === id; });
   if (!it) return;
   if (field === "isoDate" && val) {
-    const p = val.split("-");
-    const yy = p.slice(0, 1).shift();
-    const mm = p.slice(1, 2).shift();
-    const dd = p.slice(2, 3).shift();
+    const p = val.split("-"), yy = p.slice(0, 1).shift(), mm = p.slice(1, 2).shift(), dd = p.slice(2, 3).shift();
     const dObj = new Date(parseInt(yy, 10), parseInt(mm, 10) - 1, parseInt(dd, 10));
-    it.isoDate = val;
-    it.date = dd + "/" + mm + "/" + yy;
-    it.year = yy;
-    it.month = mm;
-    it.week = getIsoWeekInfo(dObj).weekStr;
+    it.isoDate = val; it.date = dd + "/" + mm + "/" + yy; it.year = yy; it.month = mm; it.week = getIsoWeekInfo(dObj).weekStr;
   } else if (field === "line") it.line = val;
   else if (field === "auditor") it.auditor = val;
   refreshAllAfterScheduleChange();
   window.applyFilters();
   window.saveToGoogleSheet(false);
 };
+// =========================================================================
+// [BẢNG DANH SÁCH LỊCH] Lọc theo tên tôi, trạng thái & khóa nút chưa đến ngày
+// =========================================================================
 let mySavedUserName = localStorage.getItem("AUDIT_5S_MY_NAME") || "";
-let onlyMySchedule = false;
-let onlyMyOpenList = false;
-let schQuickStatusFilter = "all";
+let onlyMySchedule = false, onlyMyOpenList = false, schQuickStatusFilter = "all";
 
 function syncMyUserDropdown() {
   const sel = document.getElementById("myUserSelector");
@@ -1129,18 +1093,14 @@ function syncMyUserDropdown() {
 window.setMyUserProfile = function (name) {
   mySavedUserName = String(name || "").trim();
   localStorage.setItem("AUDIT_5S_MY_NAME", mySavedUserName);
-  if (!mySavedUserName) {
-    onlyMySchedule = false;
-    onlyMyOpenList = false;
-  }
+  if (!mySavedUserName) { onlyMySchedule = false; onlyMyOpenList = false; }
   updateMyFilterButtonsUI();
   window.applyFilters();
   window.applyOpenListFilters();
 };
 
 function updateMyFilterButtonsUI() {
-  const bSch = document.getElementById("btnMySchedule");
-  const bOl = document.getElementById("btnMyOpenList");
+  const bSch = document.getElementById("btnMySchedule"), bOl = document.getElementById("btnMyOpenList");
   if (bSch) {
     bSch.textContent = onlyMySchedule && mySavedUserName ? "👤 Lịch: " + mySavedUserName + " ✓" : "👤 Lịch của tôi";
     bSch.classList.toggle("my-filter-active", Boolean(onlyMySchedule && mySavedUserName));
@@ -1152,20 +1112,11 @@ function updateMyFilterButtonsUI() {
 }
 
 window.toggleMyFilter = function (tab) {
-  if (!mySavedUserName) {
-    alert("💡 Chọn tên bạn ở ô '👤 Chọn tên tôi...' trước nhé!");
-    return;
-  }
-  if (tab === "schedule") {
-    onlyMySchedule = !onlyMySchedule;
-    updateMyFilterButtonsUI();
-    window.applyFilters();
-  } else {
-    onlyMyOpenList = !onlyMyOpenList;
-    updateMyFilterButtonsUI();
-    window.applyOpenListFilters();
-  }
+  if (!mySavedUserName) { alert("💡 Chọn tên bạn ở ô '👤 Chọn tên tôi...' trước nhé!"); return; }
+  if (tab === "schedule") { onlyMySchedule = !onlyMySchedule; updateMyFilterButtonsUI(); window.applyFilters(); }
+  else { onlyMyOpenList = !onlyMyOpenList; updateMyFilterButtonsUI(); window.applyOpenListFilters(); }
 };
+
 window.setSchQuickStatus = function (mode) {
   schQuickStatusFilter = mode;
   const map = { all: "schQuickAll", pending: "schQuickPending", done: "schQuickDone" };
@@ -1179,33 +1130,18 @@ window.setSchQuickStatus = function (mode) {
 function updateScheduleCreatedRangeBanner() {
   const el = document.getElementById("scheduleCreatedRangeInfo");
   if (!el) return;
-  if (!scheduleData.length) {
-    el.innerHTML = "📅 <strong>Trạng thái lịch:</strong> Chưa có lịch nào.";
-    return;
-  }
+  if (!scheduleData.length) { el.innerHTML = "📅 <strong>Trạng thái lịch:</strong> Chưa có lịch nào."; return; }
   const validDates = scheduleData.map(function (x) { return x.isoDate; }).filter(Boolean).sort();
-  const minIso = validDates.slice().shift();
-  const maxIso = validDates[validDates.length - 1];
-  const p1 = minIso.split("-");
-  const p2 = maxIso.split("-");
-  el.innerHTML =
-    "📅 <strong>Lịch đã tạo:</strong> từ <strong>" +
-    p1.slice(2, 3).shift() + "/" + p1.slice(1, 2).shift() + "/" + p1.slice(0, 1).shift() +
-    "</strong> đến <strong>" +
-    p2.slice(2, 3).shift() + "/" + p2.slice(1, 2).shift() + "/" + p2.slice(0, 1).shift() +
-    "</strong> (" + scheduleData.length + " lượt)";
+  const minIso = validDates.slice().shift(), maxIso = validDates[validDates.length - 1];
+  const p1 = minIso.split("-"), p2 = maxIso.split("-");
+  el.innerHTML = "📅 <strong>Lịch đã tạo:</strong> từ <strong>" + p1.slice(2, 3).shift() + "/" + p1.slice(1, 2).shift() + "/" + p1.slice(0, 1).shift() +
+    "</strong> đến <strong>" + p2.slice(2, 3).shift() + "/" + p2.slice(1, 2).shift() + "/" + p2.slice(0, 1).shift() + "</strong> (" + scheduleData.length + " lượt)";
 }
+
 function refreshAllAfterScheduleChange() {
-  updateScheduleCreatedRangeBanner();
-  buildFilters();
-  buildDashboardFilters();
-  buildTrendFilters();
-  buildPendingAlertFilters();
-  buildScoreFilters();
-  refreshChecklistQuickSelector();
-  syncOpenListFromSchedules();
-  window.updateDashboard();
-  window.applyFilters();
+  updateScheduleCreatedRangeBanner(); buildFilters(); buildDashboardFilters(); buildTrendFilters();
+  buildPendingAlertFilters(); buildScoreFilters(); refreshChecklistQuickSelector();
+  syncOpenListFromSchedules(); window.updateDashboard(); window.applyFilters();
 }
 
 function fillDropdown(id, vals, def) {
@@ -1213,10 +1149,7 @@ function fillDropdown(id, vals, def) {
   if (!d) return;
   d.innerHTML = '<option value="">' + def + "</option>";
   Array.from(new Set(vals.filter(Boolean))).forEach(function (v) {
-    let o = document.createElement("option");
-    o.value = v;
-    o.text = v;
-    d.add(o);
+    let o = document.createElement("option"); o.value = v; o.text = v; d.add(o);
   });
 }
 
@@ -1230,61 +1163,42 @@ function buildFilters() {
 }
 
 function updateWeekOptions() {
-  const y = document.getElementById("yearFilter").value;
-  const selM = getSelectedMulti("schMonthList");
+  const y = document.getElementById("yearFilter").value, selM = getSelectedMulti("schMonthList");
   const weeks = Array.from(new Set(scheduleData.filter(function (x) {
     return (y === "" || x.year === y) && (selM.length === 0 || selM.includes(x.month));
   }).map(function (x) { return x.week; }).filter(Boolean))).sort();
   renderMultiOptions("schWeekList", "schWeekLabel", weeks, "window.applyFilters", "Tất cả tuần", "tuần");
 }
 
-window.onYearOrMonthChange = function () {
-  updateWeekOptions();
-  window.applyFilters();
-};
+window.onYearOrMonthChange = function () { updateWeekOptions(); window.applyFilters(); };
+
 window.applyFilters = function () {
-  const y = document.getElementById("yearFilter").value;
-  const m = getSelectedMulti("schMonthList");
-  const w = getSelectedMulti("schWeekList");
-  const l = document.getElementById("lineFilter").value;
-  const a = document.getElementById("auditorFilter").value;
+  const y = document.getElementById("yearFilter").value, m = getSelectedMulti("schMonthList"), w = getSelectedMulti("schWeekList");
+  const l = document.getElementById("lineFilter").value, a = document.getElementById("auditorFilter").value;
   const kw = String((document.getElementById("schSearchInput") || {}).value || "").trim().toLowerCase();
   renderTable(scheduleData.filter(function (x) {
     if (schQuickStatusFilter === "pending" && x.status === "Hoàn thành") return false;
     if (schQuickStatusFilter === "done" && x.status !== "Hoàn thành") return false;
     if (onlyMySchedule && mySavedUserName && x.auditor !== mySavedUserName) return false;
-    if (kw && !(x.line.toLowerCase().includes(kw) || x.auditor.toLowerCase().includes(kw) || x.week.toLowerCase().includes(kw))) {
-      return false;
-    }
-    return (y === "" || x.year === y) &&
-      (m.length === 0 || m.includes(x.month)) &&
-      (w.length === 0 || w.includes(x.week)) &&
-      (l === "" || x.line === l) &&
-      (a === "" || x.auditor === a);
+    if (kw && !(x.line.toLowerCase().includes(kw) || x.auditor.toLowerCase().includes(kw) || x.week.toLowerCase().includes(kw))) return false;
+    return (y === "" || x.year === y) && (m.length === 0 || m.includes(x.month)) && (w.length === 0 || w.includes(x.week)) && (l === "" || x.line === l) && (a === "" || x.auditor === a);
   }));
 };
 
 window.clearFilters = function () {
-  onlyMySchedule = false;
-  updateMyFilterButtonsUI();
-  window.setSchQuickStatus("all");
+  onlyMySchedule = false; updateMyFilterButtonsUI(); window.setSchQuickStatus("all");
   document.getElementById("yearFilter").selectedIndex = 0;
-  resetMultiSelect("schMonthList", "schMonthLabel", "Tất cả tháng");
-  updateWeekOptions();
+  resetMultiSelect("schMonthList", "schMonthLabel", "Tất cả tháng"); updateWeekOptions();
   resetMultiSelect("schWeekList", "schWeekLabel", "Tất cả tuần");
-  document.getElementById("lineFilter").selectedIndex = 0;
-  document.getElementById("auditorFilter").selectedIndex = 0;
+  document.getElementById("lineFilter").selectedIndex = 0; document.getElementById("auditorFilter").selectedIndex = 0;
   renderTable(scheduleData);
 };
+
 function renderTable(data) {
   const area = document.getElementById("tableArea");
   if (!area) return;
-  if (!data.length) {
-    area.innerHTML = '<div class="tableWrap"><p style="text-align:center; padding:24px;">Không có lịch đánh giá khớp bộ lọc.</p></div>';
-    return;
-  }
-  const mLines = getMergedMasterLines();
-  const mAuds = getMergedMasterAuditors();
+  if (!data.length) { area.innerHTML = '<div class="tableWrap"><p style="text-align:center; padding:24px;">Không có lịch đánh giá khớp bộ lọc.</p></div>'; return; }
+  const mLines = getMergedMasterLines(), mAuds = getMergedMasterAuditors();
   let html = '<div class="tableWrap"><table><tr><th>Ngày & Tuần</th><th>Line & Auditor</th><th style="text-align:center;">Trạng thái</th><th style="text-align:center;">Điểm</th><th style="text-align:center;">Xóa</th></tr>';
   data.forEach(function (it) {
     const ok = it.status === "Hoàn thành";
@@ -1292,30 +1206,24 @@ function renderTable(data) {
     const btnCls = ok ? "status-done" : (isLockedFuture ? "status-locked" : "status-pending");
     const btnTxt = ok ? "Hoàn thành" : (isLockedFuture ? "🔒 Chưa đến ngày" : "Chưa đánh giá");
     const sc = (ok && it.scorePercent !== null)
-      ? '<span class="score-badge ' + (it.scorePercent >= scoreTargetPercent ? "score-green" : "score-red") + '">' +
-        it.passCount + "/" + checklistQuestions.length + "<br><strong>" + it.scorePercent + "%</strong></span>"
+      ? '<span class="score-badge ' + (it.scorePercent >= scoreTargetPercent ? "score-green" : "score-red") + '">' + it.passCount + "/" + checklistQuestions.length + "<br><strong>" + it.scorePercent + "%</strong></span>"
       : "-";
-    const lineOpts = mLines.map(function (ln) {
-      return '<option value="' + ln + '" ' + (it.line === ln ? "selected" : "") + ">🏭 " + ln + "</option>";
-    }).join("");
-    const audOpts = mAuds.map(function (au) {
-      return '<option value="' + au + '" ' + (it.auditor === au ? "selected" : "") + ">👤 " + au + "</option>";
-    }).join("");
-    html += '<tr><td><div class="sch-date-box">' +
-      '<div class="sch-date-main"><span>' + it.date + '</span>' +
+    const lineOpts = mLines.map(function (ln) { return '<option value="' + ln + '" ' + (it.line === ln ? "selected" : "") + ">🏭 " + ln + "</option>"; }).join("");
+    const audOpts = mAuds.map(function (au) { return '<option value="' + au + '" ' + (it.auditor === au ? "selected" : "") + ">👤 " + au + "</option>"; }).join("");
+    html += '<tr><td><div class="sch-date-box"><div class="sch-date-main"><span>' + it.date + '</span>' +
       '<span class="sch-date-edit-btn" title="Đổi ngày">📅<input type="date" value="' + (it.isoDate || "") + '" onchange="updateScheduleField(' + it.id + ', \'isoDate\', this.value)"></span></div>' +
-      '<span class="sch-date-sub">' + it.week + " • T" + it.month + "/" + it.year + "</span>" +
-      "</div></td>" +
-      '<td><div class="sch-cell-stack">' +
-      '<select class="sch-mini-select" onchange="updateScheduleField(' + it.id + ', \'line\', this.value)">' + lineOpts + "</select>" +
-      '<select class="sch-mini-select" onchange="updateScheduleField(' + it.id + ', \'auditor\', this.value)">' + audOpts + "</select>" +
-      "</div></td>" +
+      '<span class="sch-date-sub">' + it.week + " • T" + it.month + "/" + it.year + "</span></div></td>" +
+      '<td><div class="sch-cell-stack"><select class="sch-mini-select" onchange="updateScheduleField(' + it.id + ', \'line\', this.value)">' + lineOpts + "</select>" +
+      '<select class="sch-mini-select" onchange="updateScheduleField(' + it.id + ', \'auditor\', this.value)">' + audOpts + "</select></div></td>" +
       '<td style="text-align:center;"><button class="status-btn ' + btnCls + '" onclick="openChecklistForAudit(' + it.id + ')">' + btnTxt + "</button></td>" +
       '<td style="text-align:center;">' + sc + "</td>" +
       '<td style="text-align:center;"><button type="button" class="tag-del-btn" onclick="deleteSingleSchedule(' + it.id + ')">\uD83D\uDDD1</button></td></tr>';
   });
   area.innerHTML = html + "</table></div>";
 }
+// =========================================================================
+// [OPEN LIST] Đồng bộ mục Không đạt, bảo toàn ảnh trước/sau & lọc Open List
+// =========================================================================
 let olQuickStatusFilter = "all";
 
 window.setOlQuickStatus = function (mode) {
@@ -1331,16 +1239,11 @@ window.setOlQuickStatus = function (mode) {
 function addDaysToIsoDate(iso, days) {
   const p = String(iso || "").split("-");
   if (p.length !== 3) return "";
-  const d = new Date(
-    parseInt(p.slice(0, 1).shift(), 10),
-    parseInt(p.slice(1, 2).shift(), 10) - 1,
-    parseInt(p.slice(2, 3).shift(), 10)
-  );
+  const d = new Date(parseInt(p.slice(0, 1).shift(), 10), parseInt(p.slice(1, 2).shift(), 10) - 1, parseInt(p.slice(2, 3).shift(), 10));
   d.setDate(d.getDate() + days);
-  return d.getFullYear() + "-" +
-    String(d.getMonth() + 1).padStart(2, "0") + "-" +
-    String(d.getDate()).padStart(2, "0");
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
+
 function syncOpenListFromSchedules() {
   const map = new Map();
   openListData.forEach(function (x) { map.set(x.uid, x); });
@@ -1349,16 +1252,12 @@ function syncOpenListFromSchedules() {
     if (a.status === "Hoàn thành" && a.results) {
       Object.keys(a.results).forEach(function (q) {
         if (a.results[q] === "Không đạt") {
-          const qn = parseInt(q, 10);
-          const uid = a.id + "_" + qn;
-          const pr = map.get(uid);
+          const qn = parseInt(q, 10), uid = a.id + "_" + qn, pr = map.get(uid);
           const dt = (a.failDetails && a.failDetails[qn]) || { comment: "", image: "", pic: "" };
           const resolvedCmt = (dt.comment !== undefined && dt.comment !== "") ? dt.comment : (pr ? (pr.comment || "") : "");
           const resolvedImg = dt.image ? dt.image : (pr ? (pr.image || "") : "");
           const resolvedPic = dt.pic ? dt.pic : (pr ? (pr.pic || "") : "");
-          const actTxt = pr ? (pr.actionText || "") : "";
-          const afterImg = pr ? (pr.afterImage || "") : "";
-          const rejReason = pr ? (pr.rejectReason || "") : "";
+          const actTxt = pr ? (pr.actionText || "") : "", afterImg = pr ? (pr.afterImage || "") : "", rejReason = pr ? (pr.rejectReason || "") : "";
           const finalOk = pr ? (pr.isOk || (!rejReason && Boolean(actTxt.trim()) && Boolean(afterImg))) : false;
           list.push({
             uid: uid, auditId: a.id, date: a.date, year: a.year, month: a.month, week: a.week,
@@ -1374,6 +1273,7 @@ function syncOpenListFromSchedules() {
   buildOpenListFilters();
   window.applyOpenListFilters();
 }
+
 function buildOpenListFilters() {
   fillDropdown("olYearFilter", openListData.map(function (x) { return x.year; }), "Tất cả năm");
   renderMultiOptions("olMonthList", "olMonthLabel", allMonthsMaster, "window.onOpenListYearOrMonthChange", "Tất cả tháng", "tháng");
@@ -1383,8 +1283,7 @@ function buildOpenListFilters() {
 }
 
 function updateOpenListWeekOptions() {
-  const y = document.getElementById("olYearFilter");
-  const selM = getSelectedMulti("olMonthList");
+  const y = document.getElementById("olYearFilter"), selM = getSelectedMulti("olMonthList");
   if (!y) return;
   const weeks = Array.from(new Set(openListData.filter(function (x) {
     return (y.value === "" || x.year === y.value) && (selM.length === 0 || selM.includes(x.month));
@@ -1392,45 +1291,32 @@ function updateOpenListWeekOptions() {
   renderMultiOptions("olWeekList", "olWeekLabel", weeks, "window.applyOpenListFilters", "Tất cả tuần", "tuần");
 }
 
-window.onOpenListYearOrMonthChange = function () {
-  updateOpenListWeekOptions();
-  window.applyOpenListFilters();
-};
+window.onOpenListYearOrMonthChange = function () { updateOpenListWeekOptions(); window.applyOpenListFilters(); };
 
 window.applyOpenListFilters = function () {
-  const y = document.getElementById("olYearFilter").value;
-  const m = getSelectedMulti("olMonthList");
-  const w = getSelectedMulti("olWeekList");
-  const l = document.getElementById("olLineFilter").value;
-  const a = document.getElementById("olAuditorFilter").value;
+  const y = document.getElementById("olYearFilter").value, m = getSelectedMulti("olMonthList"), w = getSelectedMulti("olWeekList");
+  const l = document.getElementById("olLineFilter").value, a = document.getElementById("olAuditorFilter").value;
   const kw = String((document.getElementById("olSearchInput") || {}).value || "").trim().toLowerCase();
   renderOpenListTable(openListData.filter(function (x) {
     if (olQuickStatusFilter === "open" && x.isOk) return false;
     if (olQuickStatusFilter === "done" && !x.isOk) return false;
     if (onlyMyOpenList && mySavedUserName && x.pic !== mySavedUserName && x.auditor !== mySavedUserName) return false;
-    if (kw && !(x.line.toLowerCase().includes(kw) || (x.pic || "").toLowerCase().includes(kw) || (x.comment || "").toLowerCase().includes(kw))) {
-      return false;
-    }
-    return (y === "" || x.year === y) &&
-      (m.length === 0 || m.includes(x.month)) &&
-      (w.length === 0 || w.includes(x.week)) &&
-      (l === "" || x.line === l) &&
-      (a === "" || x.auditor === a);
+    if (kw && !(x.line.toLowerCase().includes(kw) || (x.pic || "").toLowerCase().includes(kw) || (x.comment || "").toLowerCase().includes(kw))) return false;
+    return (y === "" || x.year === y) && (m.length === 0 || m.includes(x.month)) && (w.length === 0 || w.includes(x.week)) && (l === "" || x.line === l) && (a === "" || x.auditor === a);
   }));
 };
 
 window.clearOpenListFilters = function () {
-  onlyMyOpenList = false;
-  updateMyFilterButtonsUI();
-  window.setOlQuickStatus("all");
+  onlyMyOpenList = false; updateMyFilterButtonsUI(); window.setOlQuickStatus("all");
   document.getElementById("olYearFilter").selectedIndex = 0;
-  resetMultiSelect("olMonthList", "olMonthLabel", "Tất cả tháng");
-  updateOpenListWeekOptions();
+  resetMultiSelect("olMonthList", "olMonthLabel", "Tất cả tháng"); updateOpenListWeekOptions();
   resetMultiSelect("olWeekList", "olWeekLabel", "Tất cả tuần");
-  document.getElementById("olLineFilter").selectedIndex = 0;
-  document.getElementById("olAuditorFilter").selectedIndex = 0;
+  document.getElementById("olLineFilter").selectedIndex = 0; document.getElementById("olAuditorFilter").selectedIndex = 0;
   renderOpenListTable(openListData);
 };
+// =========================================================================
+// [HIỂN THỊ ẢNH OPEN LIST] Hiển thị trực tiếp ảnh từ Google Sheet & Phóng to
+// =========================================================================
 window.updateOpenListField = function (uid, f, v) {
   if ((f === "comment" || f === "image") && !requireAdminAuth("sửa lỗi gốc")) {
     window.applyOpenListFilters();
@@ -1465,6 +1351,7 @@ window.rejectOpenListItem = function (uid) {
   window.updateDashboard();
   window.saveToGoogleSheet(false);
 };
+
 window.handleBeforeImage = function (uid, el) {
   const f = el.files ? el.files.item(0) : null;
   if (!f) return;
@@ -1501,6 +1388,7 @@ window.viewFullImage = function (src, caption) {
     '<button type="button" style="margin-top:14px;background:#ef4444;color:#fff;border:none;padding:8px 20px;border-radius:8px;font-weight:bold;">✕ Đóng</button>';
   modal.style.display = "flex";
 };
+
 window.handleThumbLoadFallback = function (imgEl, fileId) {
   if (!imgEl || !fileId) {
     if (imgEl && imgEl.parentNode) imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
@@ -1509,10 +1397,10 @@ window.handleThumbLoadFallback = function (imgEl, fileId) {
   const step = Number(imgEl.getAttribute("data-retry") || "0");
   if (step === 0) {
     imgEl.setAttribute("data-retry", "1");
-    imgEl.src = "https://lh3." + "://googleusercontent.com" + fileId;
+    imgEl.src = "https://lh3." + "https://googleusercontent.com" + fileId;
   } else if (step === 1) {
     imgEl.setAttribute("data-retry", "2");
-    imgEl.src = "https://drive." + "://google.com" + fileId;
+    imgEl.src = "https://drive." + "https://google.com" + fileId;
   } else if (imgEl.parentNode) {
     imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
   }
@@ -1524,15 +1412,21 @@ function buildSafeThumbHtml(imgSrc, caption, isMob) {
   if (!s) {
     return '<div class="' + slotCls + '"><span class="ol-no-img">Chưa có ảnh</span></div>';
   }
+  if (s.startsWith("data:image/")) {
+    return '<div class="' + slotCls + '" onclick="viewFullImage(this.querySelector(\'img\').src, \'' + caption + '\')">' +
+      '<img src="' + s + '" class="ol-thumb" alt="Ảnh 5S">' +
+      "</div>";
+  }
   const fileId = extractDriveIdSafe(s);
-  const resolved = s.startsWith("data:image/")
-    ? s
-    : (fileId ? makeDriveThumbUrl(fileId) : resolveDisplayImageUrl(s));
+  const resolved = fileId ? makeDriveThumbUrl(fileId) : resolveDisplayImageUrl(s);
   return '<div class="' + slotCls + '" onclick="viewFullImage(\'' + resolved + '\', \'' + caption + '\')">' +
     '<img src="' + resolved + '" referrerpolicy="no-referrer" class="ol-thumb" ' +
     'onerror="handleThumbLoadFallback(this, \'' + fileId + '\')">' +
     "</div>";
 }
+// =========================================================================
+// [BẢNG & THẺ MOBILE OPEN LIST] Hiển thị danh sách lỗi Before / After
+// =========================================================================
 function renderOpenListTable(data) {
   const c = document.getElementById("openListTableArea");
   if (!c) return;
@@ -1564,6 +1458,7 @@ function renderOpenListTable(data) {
   });
   c.innerHTML = desk + "</table></div>" + mob + "</div>";
 }
+
 function buildOpenListMobileCard(it, po, sCls, sTxt, isRejected) {
   const bMob = buildSafeThumbHtml(it.image, "Ảnh trước - " + it.line, true);
   const aMob = buildSafeThumbHtml(it.afterImage, "Ảnh sau - " + it.line, true);
@@ -1580,6 +1475,9 @@ function buildOpenListMobileCard(it, po, sCls, sTxt, isRejected) {
     '</select><input type="date" value="' + (it.dueDate || "") + '" onchange="updateOpenListField(\'' + it.uid + '\', \'dueDate\', this.value)"></div>' +
     '<textarea rows="2" placeholder="Nhập khắc phục..." onchange="updateOpenListField(\'' + it.uid + '\', \'actionText\', this.value)">' + (it.actionText || "") + "</textarea></div></div>";
 }
+// =========================================================================
+// [BỘ LỌC CẢNH BÁO CHƯA ĐÁNH GIÁ] Lọc theo Năm, Tháng, Tuần, Line & Auditor
+// =========================================================================
 function formatIsoDateStr(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
@@ -1615,6 +1513,9 @@ window.resetPendingAlertFilters = function () {
   document.getElementById("paAuditorFilter").selectedIndex = 0;
   window.renderPendingAuditorsAlert();
 };
+// =========================================================================
+// [BẢNG CẢNH BÁO DASHBOARD] Thành viên trễ/chưa đánh giá & Open Point quá hạn
+// =========================================================================
 window.renderPendingAuditorsAlert = function () {
   const c = document.getElementById("dashboardPendingAuditorsArea");
   const rLbl = document.getElementById("pendingAuditRangeLabel");
@@ -1648,6 +1549,7 @@ window.renderPendingAuditorsAlert = function () {
   });
   c.innerHTML = h + "</table></div>";
 };
+
 window.jumpToOverdueOpenItem = function (lineName) {
   window.showPage("openlist");
   window.clearOpenListFilters();
@@ -1683,6 +1585,9 @@ window.renderOverdueOpenPointsAlert = function () {
   });
   area.innerHTML = h + "</table></div>";
 };
+// =========================================================================
+// [BIỂU ĐỒ XU HƯỚNG TUẦN] Vẽ biểu đồ đường điểm 5S theo từng Line
+// =========================================================================
 const trendLinePalette = ["#06b6d4", "#d946ef", "#10b981", "#f97316", "#3b82f6", "#ec4899", "#14b8a6", "#8b5cf6", "#eab308"];
 
 window.onTrendTargetChange = function (val) {
@@ -1730,6 +1635,7 @@ window.clearTrendFilters = function () {
   resetMultiSelect("trLineList", "trLineLabel", "Tất cả Line");
   window.renderLineTrendSection();
 };
+
 window.renderLineTrendSection = function () {
   const el = document.getElementById("weeklyTrendChart");
   const legBar = document.getElementById("trendLegendBar");
@@ -1786,6 +1692,9 @@ window.renderLineTrendSection = function () {
   });
   holder.innerHTML = '<canvas id="weeklyTrendChart" style="display:none;"></canvas>' + svg + "</svg>";
 };
+// =========================================================================
+// [THỐNG KÊ 9 LINE & PARETO] Thanh tỷ lệ Đạt/Lỗi, Top 5 lỗi & Xếp hạng thi đua
+// =========================================================================
 function renderNineLineChartsAndTable(fSch, fOl) {
   const barArea = document.getElementById("passFailBarArea");
   const tblArea = document.getElementById("nineLineSummaryArea");
@@ -1819,6 +1728,7 @@ function renderNineLineChartsAndTable(fSch, fOl) {
   barArea.innerHTML = barHtml + "</div>";
   tblArea.innerHTML = tblHtml + "</table>";
 }
+
 function renderParetoAndLeaderboard(fSch, fOl) {
   const paretoBox = document.getElementById("topRecurringDefectsArea");
   const leaderBox = document.getElementById("lineLeaderboardArea");
@@ -1858,6 +1768,9 @@ function renderParetoAndLeaderboard(fSch, fOl) {
       return "<tr><td>#" + (i + 1) + "</td><td><strong>" + r.line + '</strong></td><td style="color:#10b981; font-weight:800;">' + r.avgScore + "%</td><td>" + r.fixRate + "%</td></tr>";
     }).join("") + "</table></div>" : '<div style="text-align:center; padding:20px;">Chưa có dữ liệu xếp hạng.</div>';
 }
+// =========================================================================
+// [CẬP NHẬT DASHBOARD] Tính 4 thẻ KPI & vẽ 3 biểu đồ cột SVG Neon nhẹ
+// =========================================================================
 function buildDashboardFilters() {
   fillDropdown("dbYearFilter", scheduleData.map(function (x) { return x.year; }), "Tất cả năm");
   renderMultiOptions("dbMonthList", "dbMonthLabel", allMonthsMaster, "window.onDashboardYearOrMonthChange", "Tất cả tháng", "tháng");
@@ -1892,6 +1805,7 @@ function setKpiRing(rId, pId, val) {
   if (r) r.style.setProperty("--p", p);
   if (t) t.textContent = p + "%";
 }
+
 window.updateDashboard = function () {
   window.renderPendingAuditorsAlert();
   window.renderOverdueOpenPointsAlert();
@@ -1935,6 +1849,7 @@ window.updateDashboard = function () {
   renderParetoAndLeaderboard(fSch, fOl);
   window.renderLineTrendSection();
 };
+
 function renderSvgChart(id, labels, series, maxY, isPct) {
   const el = document.getElementById(id);
   if (!el || !el.parentNode) return;
@@ -1976,6 +1891,9 @@ function renderSvgChart(id, labels, series, maxY, isPct) {
   });
   holder.innerHTML = '<canvas id="' + id + '" style="display:none;"></canvas>' + svg + "</svg>";
 }
+// =========================================================================
+// [TAB ĐIỂM ĐÁNH GIÁ] Bảng phân tích điểm TB & lịch sử từng lượt chấm theo Line
+// =========================================================================
 function buildScoreFilters() {
   fillDropdown("scYearFilter", scheduleData.map(function (x) { return x.year; }), "Tất cả năm");
   renderMultiOptions("scMonthList", "scMonthLabel", allMonthsMaster, "window.onScoreYearOrMonthChange", "Tất cả tháng", "tháng");
@@ -2011,6 +1929,7 @@ window.toggleScoreLineDetail = function (idx) {
   const row = document.getElementById("scoreDetailRow_" + idx);
   if (row) row.classList.toggle("hidden");
 };
+
 function renderScoreSummaryTable() {
   const c = document.getElementById("scoreTableArea");
   const kpiBox = document.getElementById("scoreKpiOverview");
@@ -2042,6 +1961,9 @@ function renderScoreSummaryTable() {
   });
   c.innerHTML = h + "</table></div>";
 }
+// =========================================================================
+// [TAB CÀI ĐẶT ADMIN] Hiển thị danh mục Line, Auditor, Ngày nghỉ & Câu hỏi
+// =========================================================================
 function applyMasterConfigChanges() {
   refreshAutoScheduleDropdowns();
   buildFilters();
@@ -2095,6 +2017,9 @@ function renderSettingsPage() {
   });
   qBox.innerHTML = qHtml + "</table>";
 }
+// =========================================================================
+// [THÊM / XÓA DANH MỤC] Quản lý Ngày nghỉ, Line sản xuất & Auditor
+// =========================================================================
 window.addCompanyHoliday = function () {
   if (!requireAdminAuth("thêm ngày nghỉ")) return;
   const sInp = document.getElementById("newHolidayStartInput");
@@ -2125,6 +2050,7 @@ window.deleteCompanyHoliday = function (idx) {
   companyHolidays.splice(idx, 1);
   applyMasterConfigChanges();
 };
+
 window.addMasterLine = function () {
   if (!requireAdminAuth("thêm Line")) return;
   const inp = document.getElementById("newLineInput");
@@ -2146,6 +2072,7 @@ window.deleteMasterLine = function (idx) {
   });
   applyMasterConfigChanges();
 };
+
 window.addMasterAuditor = function () {
   if (!requireAdminAuth("thêm Auditor")) return;
   const inp = document.getElementById("newAuditorInput");
@@ -2175,6 +2102,9 @@ window.toggleAuditorLine = function (aud, ln, chk) {
   if (!chk) auditorManagedLines[aud] = auditorManagedLines[aud].filter(function (x) { return x !== ln; });
   applyMasterConfigChanges();
 };
+// =========================================================================
+// [EMAIL NHẮC NHỞ & CÂU HỎI] Cập nhật Email, gửi nhắc ngay & sửa câu hỏi 5S
+// =========================================================================
 window.updateAuditorEmail = function (aud, val) {
   if (!requireAdminAuth("cập nhật Email")) return;
   auditorEmails[aud] = String(val || "").trim();
@@ -2249,6 +2179,9 @@ window.deleteChecklistQuestion = function (idx) {
     applyMasterConfigChanges();
   }
 };
+// =========================================================================
+// [NHẬP EXCEL] Đọc file .xlsx / .xls và đồng bộ thẳng lên Google Sheet
+// =========================================================================
 window.loadExcel = function () {
   if (!requireAdminAuth("nhập Lịch từ Excel")) return;
   const f = document.getElementById("excelFile").files.item(0);
@@ -2279,13 +2212,15 @@ window.loadExcel = function () {
   }
   if (window.XLSX) return parseExcelFile();
   const s = document.createElement("script");
-  s.src = "https://cdnjs." + "://cloudflare.com";
+  s.src = "https://cdnjs." + "https://cloudflare.com";
   s.onload = parseExcelFile;
   document.body.appendChild(s);
 };
-
+// =========================================================================
+// [THÔNG BÁO CẬP NHẬT] Kiểm tra version.json & hiện hộp thoại góc trên
+// =========================================================================
 (function startVersionChecker() {
-  const BASE_VER = "2026.12.03.02";
+  const BASE_VER = "2026.12.07.01";
   let skippedVer = "";
 
   function checkNow() {
@@ -2307,7 +2242,7 @@ window.loadExcel = function () {
           "border-radius:14px;padding:15px;" +
           "box-shadow:0 16px 36px rgba(0,0,0,0.55);font-size:13px;line-height:1.45;";
 
-        const safeNotes = String(info.notes || "Cập nhật hiển thị ảnh Open List & tính năng mới")
+        const safeNotes = String(info.notes || "Cập nhật lưu ảnh thẳng Google Sheet & đồng bộ 30s")
           .replace(/\n/g, "<br>");
 
         box.innerHTML =
@@ -2343,7 +2278,7 @@ window.loadExcel = function () {
   setInterval(checkNow, 15000);
 })();
 // =========================================================================
-// [HÀM CUỐI] KHỞI CHẠY & TỰ ĐỒNG BỘ MỖI 30S (CHỈ TẠM DỪNG KHI ĐANG Ở TAB CHECKLIST)
+// [KHỞI CHẠY & ĐỒNG BỘ 30S] Nạp dữ liệu ban đầu & cập nhật ngầm mỗi 30 giây
 // =========================================================================
 (function init() {
   updateAdminButtonUI();
@@ -2364,11 +2299,8 @@ window.loadExcel = function () {
   renderTable(scheduleData);
   window.applyOpenListFilters();
   window.updateDashboard();
-
-  // Tải dữ liệu lần đầu khi vừa mở trang
   window.loadFromGoogleSheet(false);
 
-  // Tự động đồng bộ ngầm từ Google Sheet mỗi 30 giây (30000 ms)
   setInterval(function () {
     if (document.hidden) return;
     const chkPage = document.getElementById("checklist");
@@ -2376,7 +2308,6 @@ window.loadExcel = function () {
     const activeTag = document.activeElement ? document.activeElement.tagName : "";
     const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
 
-    // Chỉ tạm dừng khi người dùng đang mở tab Checklist để chấm hoặc đang gõ phím
     if (!isOnChecklistTab && !isTyping) {
       window.loadFromGoogleSheet(true);
     }
