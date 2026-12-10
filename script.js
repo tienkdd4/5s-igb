@@ -1,5 +1,5 @@
 // =========================================================================
-// [HÀM GIAO DIỆN] Bật/tắt chế độ Sáng (Aero Glass) và Tối (Neon Cyberpunk)
+// [KHUNG 1/18 - GIAO DIỆN SÁNG / TỐI] Chuyển đổi Light Mode & Dark Mode
 // =========================================================================
 let isLightTheme = localStorage.getItem("AUDIT_5S_LIGHT_MODE") !== "0";
 
@@ -8,9 +8,9 @@ function applySavedTheme() {
   const btn = document.getElementById("btnThemeToggle");
   if (btn) {
     btn.textContent = isLightTheme ? "🌙 Tối" : "☀️ Sáng";
-    btn.style.background = isLightTheme ? "#130924" : "rgba(34,211,238,0.18)";
-    btn.style.color = isLightTheme ? "#67e8f9" : "#22d3ee";
-    btn.style.borderColor = isLightTheme ? "#c026d3" : "#22d3ee";
+    btn.style.background = isLightTheme ? "#E78355" : "rgba(255, 255, 255, 0.22)";
+    btn.style.color = "#FFFFFF";
+    btn.style.borderColor = isLightTheme ? "#F39C74" : "rgba(255, 255, 255, 0.42)";
   }
 }
 
@@ -18,15 +18,20 @@ window.toggleThemeMode = function () {
   isLightTheme = !isLightTheme;
   localStorage.setItem("AUDIT_5S_LIGHT_MODE", isLightTheme ? "1" : "0");
   applySavedTheme();
-  if (typeof window.updateDashboard === "function") window.updateDashboard();
+  if (typeof window.updateDashboard === "function") {
+    window.updateDashboard();
+  }
 };
 
 applySavedTheme();
 // =========================================================================
-// [CẤU HÌNH API & BIẾN TOÀN CỤC] Kết nối Google Apps Script của bạn
+// [KHUNG 2/18 - CẤU HÌNH API & BIẾN TOÀN CỤC] Kết nối Google Apps Script
 // =========================================================================
-const GOOGLE_SHEET_API_URL ="https://script.google.com/macros/s/AKfycbwCkk0zHbDYAw-kLK0sr9Z5vLhXy9SnyedGd0d6ymBvAd7y9G0rwRHz8kCWzTomiV8cBA/exec";
-const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V36";
+const GOOGLE_SHEET_API_URL =
+  "https://script." +
+  "https://google.com" +
+  "AKfycbyznNN4zdxHOovkuyaW0fen-7wsj8CDkdwwxC68IgK0zIsADm88ivhqtiCQN5r9b817Kw/exec";
+const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V38";
 const DRAFT_CACHE_KEY = "AUDIT_5S_CHECKLIST_DRAFT_V1";
 
 let scheduleData = [];
@@ -42,7 +47,7 @@ let companyHolidays = [];
 let scoreTargetPercent = Number(localStorage.getItem("AUDIT_5S_TARGET_PCT")) || 75;
 let isAdminUnlocked = sessionStorage.getItem("AUDIT_5S_ADMIN_OK") === "1";
 // =========================================================================
-// [HÀM KHÓA TRƯỚC NGÀY] Chặn mở phiếu nếu ngày lịch lớn hơn ngày hôm nay
+// [KHUNG 3/18 - KHÓA TRƯỚC NGÀY & QUẢN TRỊ ADMIN] Bảo vệ lịch tương lai & quyền sửa
 // =========================================================================
 function getTodayIsoStr() {
   const now = new Date();
@@ -60,22 +65,20 @@ function isFutureAuditDate(isoDateStr) {
   if (!s) return false;
   return s > getTodayIsoStr();
 }
-// =========================================================================
-// [HÀM QUẢN TRỊ ADMIN] Mở khóa, khóa phiên & đổi mật khẩu Admin
-// =========================================================================
+
 function updateAdminButtonUI() {
   const btn = document.getElementById("btnAdminLock");
   if (!btn) return;
   if (isAdminUnlocked) {
     btn.textContent = "🔓 Admin (Mở)";
-    btn.style.background = "rgba(16,185,129,0.25)";
-    btn.style.color = "#065f46";
-    btn.style.borderColor = "#10b981";
+    btn.style.background = "rgba(16, 185, 129, 0.25)";
+    btn.style.color = "#065F46";
+    btn.style.borderColor = "#10B981";
   } else {
     btn.textContent = "🔒 Admin";
-    btn.style.background = "rgba(244,63,94,0.22)";
-    btn.style.color = "#9f1239";
-    btn.style.borderColor = "#f43f5e";
+    btn.style.background = "rgba(244, 63, 94, 0.22)";
+    btn.style.color = "#9F1239";
+    btn.style.borderColor = "#F43F5E";
   }
 }
 
@@ -127,7 +130,7 @@ window.changeAdminPassword = function () {
   alert("✅ Đã cập nhật mật khẩu Admin mới!");
 };
 // =========================================================================
-// [HÀM XỬ LÝ NGÀY & ẢNH] Hỗ trợ ảnh Base64 lưu thẳng Sheet & link Drive cũ
+// [KHUNG 4/18 - CHUẨN HÓA NGÀY & NÉN ẢNH SIÊU NHẸ] Lưu thẳng ảnh vào ô Sheet
 // =========================================================================
 function normalizeSheetDate(rawVal) {
   if (!rawVal) return { dateStr: "", isoDate: "" };
@@ -169,9 +172,7 @@ function resolveDisplayImageUrl(rawUrl) {
   if (fileId) return makeDriveThumbUrl(fileId);
   return s;
 }
-// =========================================================================
-// [HÀM NÉN ẢNH SIÊU NHẸ] Đảm bảo chuỗi ảnh < 38.000 ký tự để lưu vào 1 ô Sheet
-// =========================================================================
+
 function compressImageToBase64(file, cb) {
   if (!file) return;
   const objUrl = URL.createObjectURL(file);
@@ -206,7 +207,7 @@ function compressImageToBase64(file, cb) {
   img.src = objUrl;
 }
 // =========================================================================
-// [HÀM CHUẨN HÓA DỮ LIỆU SHEET] Nạp cấu hình, phản hồi, lịch & Open List
+// [KHUNG 5/18 - CHUẨN HÓA DỮ LIỆU & LOCAL CACHE] Đọc và lưu đệm nhanh dữ liệu
 // =========================================================================
 function normalizeSyncedPayload(data) {
   if (!data) return;
@@ -278,9 +279,7 @@ function normalizeSyncedPayload(data) {
     });
   }
 }
-// =========================================================================
-// [HÀM BỘ NHỚ ĐỆM TRÌNH DUYỆT] Lưu và đọc nhanh dữ liệu từ LocalStorage
-// =========================================================================
+
 function getMasterConfigSnapshot() {
   return {
     lines: defaultMasterLines,
@@ -318,7 +317,7 @@ function loadLocalCache() {
   }
 }
 // =========================================================================
-// [HÀM LƯU GOOGLE SHEET] Đẩy toàn bộ Lịch, Ảnh nén, Open List & Phản hồi lên Sheet
+// [KHUNG 6/18 - ĐỒNG BỘ HAI CHIỀU GOOGLE SHEET] Lưu & tải ngầm an toàn
 // =========================================================================
 window.saveToGoogleSheet = function (isAdminReplace) {
   saveLocalCache();
@@ -363,9 +362,7 @@ window.saveToGoogleSheet = function (isAdminReplace) {
     if (btn) btn.textContent = "❌ Lỗi lưu Sheet";
   }
 };
-// =========================================================================
-// [HÀM TẢI & ĐỒNG BỘ] Bảo toàn ảnh khi F5 & không làm mới khi đang ở tab Checklist
-// =========================================================================
+
 function applyLoadedSheetPayload(data, isSilent) {
   if (data && (Array.isArray(data.scheduleData) || data.configData)) {
     const prevOpenMap = new Map();
@@ -419,7 +416,7 @@ window.loadFromGoogleSheet = function (isSilent) {
     });
 };
 // =========================================================================
-// [DANH MỤC GỐC] 9 Line, 17 Auditor, Bảng phân công & 17 tiêu chí 5S
+// [KHUNG 7/18 - DANH MỤC GỐC] 9 Line, 17 Auditor, Phân công & 17 câu hỏi 5S
 // =========================================================================
 const defaultMasterLines = [
   "Stitching", "Taping", "W/H + ITCU", "HOD manual",
@@ -472,7 +469,7 @@ const checklist5sGroups = {
   14: "5S – SẴN SÀNG, KỶ LUẬT & DỤNG CỤ (Shitsuke)"
 };
 // =========================================================================
-// [TAB PHẢN HỒI] Hiển thị danh sách, gửi báo lỗi mới & cập nhật trạng thái
+// [KHUNG 8/18 - TAB PHẢN HỒI / BÁO LỖI] Gửi góp ý, đổi trạng thái & xóa dòng
 // =========================================================================
 function renderFeedbackPage() {
   const dateInp = document.getElementById("fbDateInput");
@@ -546,7 +543,7 @@ window.deleteFeedbackItem = function (idx) {
   window.saveToGoogleSheet(false);
 };
 // =========================================================================
-// [CHECKLIST LIVE BAR] Hiệu ứng điểm bay, thanh tiến độ & tự lưu nháp
+// [KHUNG 9/18 - PHIẾU CHECKLIST 5S] Thanh điểm trực tiếp, tự lưu nháp & chấm câu
 // =========================================================================
 let checklistStateMap = {};
 
@@ -625,9 +622,7 @@ function buildPicOptionsHtml(lineName, selectedPic) {
   });
   return html;
 }
-// =========================================================================
-// [BẢNG PHIẾU KIỂM TRA 5S] Render 17 câu hỏi, chọn Đạt/Không đạt & chụp ảnh lỗi
-// =========================================================================
+
 function renderChecklist(ansMap, failMap, lineName) {
   ansMap = ansMap || {};
   failMap = failMap || {};
@@ -708,7 +703,7 @@ window.handleFailImage = function (qNum, el) {
   });
 };
 // =========================================================================
-// [CHUYỂN TRANG & LƯU CHECKLIST] Chặn mở trước ngày & lưu thẳng ảnh vào Sheet
+// [KHUNG 10/18 - CHUYỂN TRANG & LƯU CHECKLIST] Khóa ngày tương lai & lưu Sheet
 // =========================================================================
 function refreshChecklistQuickSelector() {
   const sel = document.getElementById("chkQuickAuditSelect");
@@ -810,7 +805,7 @@ window.saveChecklist = function () {
   window.showPage("schedule");
 };
 // =========================================================================
-// [BỘ CHỌN MULTI-SELECT] Menu thả xuống chọn nhiều Tháng / Tuần / Line
+// [KHUNG 11/18 - MULTI-SELECT & TẠO LỊCH TỰ ĐỘNG] Chia đều 9 Line, bỏ CN/Lễ
 // =========================================================================
 window.toggleWeekMenu = function (id) {
   document.querySelectorAll(".multi-week-dropdown").forEach(function (e) {
@@ -829,8 +824,7 @@ document.addEventListener("click", function (e) {
 });
 
 function renderMultiOptions(lId, lblId, arr, fn, defText, unitName) {
-  const l = document.getElementById(lId);
-  const lb = document.getElementById(lblId);
+  const l = document.getElementById(lId), lb = document.getElementById(lblId);
   if (!l || !lb) return;
   lb.textContent = defText;
   l.innerHTML = arr.length
@@ -843,15 +837,11 @@ function renderMultiOptions(lId, lblId, arr, fn, defText, unitName) {
 }
 
 window.onMultiCheck = function (lId, lblId, cb, defText, unitName) {
-  const sel = getSelectedMulti(lId);
-  const lb = document.getElementById(lblId);
+  const sel = getSelectedMulti(lId), lb = document.getElementById(lblId);
   if (lb) {
     if (sel.length === 0) lb.textContent = defText;
-    else if (sel.length <= 2) {
-      lb.textContent = sel.map(function (x) { return unitName === "tháng" ? ("T" + x) : x; }).join(", ");
-    } else {
-      lb.textContent = "Đã chọn " + sel.length + " " + unitName;
-    }
+    else if (sel.length <= 2) lb.textContent = sel.map(function (x) { return unitName === "tháng" ? ("T" + x) : x; }).join(", ");
+    else lb.textContent = "Đã chọn " + sel.length + " " + unitName;
   }
   if (typeof cb === "function") cb();
 };
@@ -862,8 +852,7 @@ function getSelectedMulti(id) {
 }
 
 function resetMultiSelect(lId, lblId, defText) {
-  const el = document.getElementById(lId);
-  const lb = document.getElementById(lblId);
+  const el = document.getElementById(lId), lb = document.getElementById(lblId);
   if (el) el.querySelectorAll("input").forEach(function (c) { c.checked = false; });
   if (lb) lb.textContent = defText;
 }
@@ -884,25 +873,18 @@ function renderManagedLineConfig() {
   let h = '<div style="font-size:12px; font-weight:bold; margin-bottom:6px;">Line phụ trách (tự động né):</div>';
   getMergedMasterAuditors().forEach(function (a) {
     const arr = auditorManagedLines[a] || [];
-    h += '<div style="display:flex; justify-content:space-between; font-size:12px; padding:3px 0;">' +
-      "<span>" + a + ":</span><span>" + (arr.length ? arr.join(", ") : "Không") + "</span></div>";
+    h += '<div style="display:flex; justify-content:space-between; font-size:12px; padding:3px 0;"><span>' + a + ':</span><span>' + (arr.length ? arr.join(", ") : "Không") + "</span></div>";
   });
   p.innerHTML = h;
 }
-// =========================================================================
-// [TẠO LỊCH TỰ ĐỘNG] Chia đều 9 Line, né Line phụ trách, bỏ CN & Ngày nghỉ
-// =========================================================================
+
 function renderAutoMultiSelect(lId, lblId, items, def) {
-  const l = document.getElementById(lId);
-  const lb = document.getElementById(lblId);
+  const l = document.getElementById(lId), lb = document.getElementById(lblId);
   if (!l || !lb) return;
   lb.textContent = def;
-  let h = '<label class="multi-week-item" style="font-weight:bold;">' +
-    '<input type="checkbox" checked onchange="toggleSelectAllAuto(\'' + lId + '\', \'' + lblId + '\', \'' + def + '\', this.checked)">' +
-    "<span>Chọn tất cả (" + items.length + ")</span></label>";
+  let h = '<label class="multi-week-item" style="font-weight:bold;"><input type="checkbox" checked onchange="toggleSelectAllAuto(\'' + lId + '\', \'' + lblId + '\', \'' + def + '\', this.checked)"><span>Chọn tất cả (' + items.length + ")</span></label>";
   items.forEach(function (v) {
-    h += '<label class="multi-week-item"><input type="checkbox" class="auto-item-cb" value="' + v +
-      '" checked onchange="updateAutoMultiLabel(\'' + lId + '\', \'' + lblId + '\', \'' + def + '\')"><span>' + v + "</span></label>";
+    h += '<label class="multi-week-item"><input type="checkbox" class="auto-item-cb" value="' + v + '" checked onchange="updateAutoMultiLabel(\'' + lId + '\', \'' + lblId + '\', \'' + def + '\')"><span>' + v + "</span></label>";
   });
   l.innerHTML = h;
   window.updateAutoMultiLabel(lId, lblId, def);
@@ -915,11 +897,9 @@ window.toggleSelectAllAuto = function (lId, lblId, def, chk) {
 };
 
 window.updateAutoMultiLabel = function (lId, lblId, def) {
-  const el = document.getElementById(lId);
-  const lb = document.getElementById(lblId);
+  const el = document.getElementById(lId), lb = document.getElementById(lblId);
   if (!el || !lb) return;
-  const all = el.querySelectorAll(".auto-item-cb");
-  const chk = el.querySelectorAll(".auto-item-cb:checked");
+  const all = el.querySelectorAll(".auto-item-cb"), chk = el.querySelectorAll(".auto-item-cb:checked");
   if (chk.length === 0) lb.textContent = def;
   else if (chk.length === all.length) lb.textContent = "Tất cả (" + all.length + ")";
   else lb.textContent = "Đã chọn " + chk.length + "/" + all.length;
@@ -941,10 +921,7 @@ function getIsoWeekInfo(d0) {
   const dayNum = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);
   const ys = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return {
-    isoYear: String(d.getUTCFullYear()),
-    weekStr: "W" + String(Math.ceil((((d - ys) / 86400000) + 1) / 7)).padStart(2, "0")
-  };
+  return { isoYear: String(d.getUTCFullYear()), weekStr: "W" + String(Math.ceil((((d - ys) / 86400000) + 1) / 7)).padStart(2, "0") };
 }
 
 function shuffleArray(a) {
@@ -958,8 +935,7 @@ function shuffleArray(a) {
 
 window.generateAutoSchedule = function () {
   if (!requireAdminAuth("tạo Lịch tự động")) return;
-  const s1 = document.getElementById("autoStartDate").value;
-  const s2 = document.getElementById("autoEndDate").value;
+  const s1 = document.getElementById("autoStartDate").value, s2 = document.getElementById("autoEndDate").value;
   if (!s1 || !s2) { alert("Chọn Từ ngày và Đến ngày!"); return; }
   const d1 = new Date(s1 + "T00:00:00"), d2 = new Date(s2 + "T00:00:00");
   if (d2 < d1) { alert("Đến ngày phải >= Từ ngày!"); return; }
@@ -1022,7 +998,7 @@ window.generateAutoSchedule = function () {
   alert("✅ Đã tạo " + addedCount + " lịch chia đều cho " + lines.length + " Line!");
 };
 // =========================================================================
-// [QUẢN LÝ LỊCH] Xóa lịch kèm điểm theo ngày, dọn kỳ cũ & sửa từng dòng lịch
+// [KHUNG 12A/19 - QUẢN LÝ LỊCH & BỘ LỌC CÁ NHÂN] Xóa lịch, sửa dòng & lọc tên tôi
 // =========================================================================
 window.deleteScheduleByRange = function () {
   if (!requireAdminAuth("xóa Lịch & Điểm theo ngày")) return;
@@ -1074,9 +1050,7 @@ window.updateScheduleField = function (id, field, val) {
   window.applyFilters();
   window.saveToGoogleSheet(false);
 };
-// =========================================================================
-// [BẢNG DANH SÁCH LỊCH] Lọc theo tên tôi, trạng thái & khóa nút chưa đến ngày
-// =========================================================================
+
 let mySavedUserName = localStorage.getItem("AUDIT_5S_MY_NAME") || "";
 let onlyMySchedule = false, onlyMyOpenList = false, schQuickStatusFilter = "all";
 
@@ -1116,7 +1090,9 @@ window.toggleMyFilter = function (tab) {
   if (tab === "schedule") { onlyMySchedule = !onlyMySchedule; updateMyFilterButtonsUI(); window.applyFilters(); }
   else { onlyMyOpenList = !onlyMyOpenList; updateMyFilterButtonsUI(); window.applyOpenListFilters(); }
 };
-
+// =========================================================================
+// [KHUNG 12B/19 - RENDER BẢNG LỊCH] Lọc nhanh & khóa nút chưa đến ngày
+// =========================================================================
 window.setSchQuickStatus = function (mode) {
   schQuickStatusFilter = mode;
   const map = { all: "schQuickAll", pending: "schQuickPending", done: "schQuickDone" };
@@ -1222,7 +1198,7 @@ function renderTable(data) {
   area.innerHTML = html + "</table></div>";
 }
 // =========================================================================
-// [OPEN LIST] Đồng bộ mục Không đạt, bảo toàn ảnh trước/sau & lọc Open List
+// [KHUNG 13/19 - OPEN LIST SYNC & FILTER] Đồng bộ mục Không đạt & lọc danh sách
 // =========================================================================
 let olQuickStatusFilter = "all";
 
@@ -1239,9 +1215,19 @@ window.setOlQuickStatus = function (mode) {
 function addDaysToIsoDate(iso, days) {
   const p = String(iso || "").split("-");
   if (p.length !== 3) return "";
-  const d = new Date(parseInt(p.slice(0, 1).shift(), 10), parseInt(p.slice(1, 2).shift(), 10) - 1, parseInt(p.slice(2, 3).shift(), 10));
+  const d = new Date(
+    parseInt(p.slice(0, 1).shift(), 10),
+    parseInt(p.slice(1, 2).shift(), 10) - 1,
+    parseInt(p.slice(2, 3).shift(), 10)
+  );
   d.setDate(d.getDate() + days);
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  return (
+    d.getFullYear() +
+    "-" +
+    String(d.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(d.getDate()).padStart(2, "0")
+  );
 }
 
 function syncOpenListFromSchedules() {
@@ -1257,7 +1243,9 @@ function syncOpenListFromSchedules() {
           const resolvedCmt = (dt.comment !== undefined && dt.comment !== "") ? dt.comment : (pr ? (pr.comment || "") : "");
           const resolvedImg = dt.image ? dt.image : (pr ? (pr.image || "") : "");
           const resolvedPic = dt.pic ? dt.pic : (pr ? (pr.pic || "") : "");
-          const actTxt = pr ? (pr.actionText || "") : "", afterImg = pr ? (pr.afterImage || "") : "", rejReason = pr ? (pr.rejectReason || "") : "";
+          const actTxt = pr ? (pr.actionText || "") : "";
+          const afterImg = pr ? (pr.afterImage || "") : "";
+          const rejReason = pr ? (pr.rejectReason || "") : "";
           const finalOk = pr ? (pr.isOk || (!rejReason && Boolean(actTxt.trim()) && Boolean(afterImg))) : false;
           list.push({
             uid: uid, auditId: a.id, date: a.date, year: a.year, month: a.month, week: a.week,
@@ -1315,7 +1303,7 @@ window.clearOpenListFilters = function () {
   renderOpenListTable(openListData);
 };
 // =========================================================================
-// [HIỂN THỊ ẢNH OPEN LIST] Hiển thị trực tiếp ảnh từ Google Sheet & Phóng to
+// [KHUNG 14/19 - HIỂN THỊ ẢNH & BẢNG OPEN LIST] Ảnh trực tiếp Sheet & Phóng to
 // =========================================================================
 window.updateOpenListField = function (uid, f, v) {
   if ((f === "comment" || f === "image") && !requireAdminAuth("sửa lỗi gốc")) {
@@ -1383,27 +1371,10 @@ window.viewFullImage = function (src, caption) {
     document.body.appendChild(modal);
   }
   modal.innerHTML =
-    '<div style="color:#22d3ee;font-weight:bold;margin-bottom:10px;">' + (caption || "Phóng to") + '</div>' +
-    '<img src="' + resolved + '" referrerpolicy="no-referrer" style="max-width:95vw;max-height:78vh;border-radius:10px;border:2px solid #22d3ee;">' +
+    '<div style="color:#FBE17D;font-weight:bold;margin-bottom:10px;">' + (caption || "Phóng to") + '</div>' +
+    '<img src="' + resolved + '" referrerpolicy="no-referrer" style="max-width:95vw;max-height:78vh;border-radius:12px;border:2px solid #FBE17D;">' +
     '<button type="button" style="margin-top:14px;background:#ef4444;color:#fff;border:none;padding:8px 20px;border-radius:8px;font-weight:bold;">✕ Đóng</button>';
   modal.style.display = "flex";
-};
-
-window.handleThumbLoadFallback = function (imgEl, fileId) {
-  if (!imgEl || !fileId) {
-    if (imgEl && imgEl.parentNode) imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
-    return;
-  }
-  const step = Number(imgEl.getAttribute("data-retry") || "0");
-  if (step === 0) {
-    imgEl.setAttribute("data-retry", "1");
-    imgEl.src = "https://lh3." + "https://googleusercontent.com" + fileId;
-  } else if (step === 1) {
-    imgEl.setAttribute("data-retry", "2");
-    imgEl.src = "https://drive." + "https://google.com" + fileId;
-  } else if (imgEl.parentNode) {
-    imgEl.parentNode.innerHTML = '<span class="ol-no-img">Lỗi tải ảnh</span>';
-  }
 };
 
 function buildSafeThumbHtml(imgSrc, caption, isMob) {
@@ -1420,13 +1391,10 @@ function buildSafeThumbHtml(imgSrc, caption, isMob) {
   const fileId = extractDriveIdSafe(s);
   const resolved = fileId ? makeDriveThumbUrl(fileId) : resolveDisplayImageUrl(s);
   return '<div class="' + slotCls + '" onclick="viewFullImage(\'' + resolved + '\', \'' + caption + '\')">' +
-    '<img src="' + resolved + '" referrerpolicy="no-referrer" class="ol-thumb" ' +
-    'onerror="handleThumbLoadFallback(this, \'' + fileId + '\')">' +
+    '<img src="' + resolved + '" referrerpolicy="no-referrer" class="ol-thumb">' +
     "</div>";
 }
-// =========================================================================
-// [BẢNG & THẺ MOBILE OPEN LIST] Hiển thị danh sách lỗi Before / After
-// =========================================================================
+
 function renderOpenListTable(data) {
   const c = document.getElementById("openListTableArea");
   if (!c) return;
@@ -1476,7 +1444,7 @@ function buildOpenListMobileCard(it, po, sCls, sTxt, isRejected) {
     '<textarea rows="2" placeholder="Nhập khắc phục..." onchange="updateOpenListField(\'' + it.uid + '\', \'actionText\', this.value)">' + (it.actionText || "") + "</textarea></div></div>";
 }
 // =========================================================================
-// [BỘ LỌC CẢNH BÁO CHƯA ĐÁNH GIÁ] Lọc theo Năm, Tháng, Tuần, Line & Auditor
+// [KHUNG 15/19 - CẢNH BÁO DASHBOARD] Thành viên trễ/chưa chấm & Open quá hạn
 // =========================================================================
 function formatIsoDateStr(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -1492,30 +1460,22 @@ function buildPendingAlertFilters() {
   fillDropdown("paAuditorFilter", getMergedMasterAuditors(), "Tất cả Auditor");
 }
 function updatePendingWeekOptions() {
-  const y = document.getElementById("paYearFilter");
-  const selM = getSelectedMulti("paMonthList");
+  const y = document.getElementById("paYearFilter"), selM = getSelectedMulti("paMonthList");
   if (!y) return;
   const weeks = Array.from(new Set(scheduleData.filter(function (x) {
     return (y.value === "" || x.year === y.value) && (selM.length === 0 || selM.includes(x.month));
   }).map(function (x) { return x.week; }).filter(Boolean))).sort();
   renderMultiOptions("paWeekList", "paWeekLabel", weeks, "window.renderPendingAuditorsAlert", "Mặc định", "tuần");
 }
-window.onPendingYearOrMonthChange = function () {
-  updatePendingWeekOptions();
-  window.renderPendingAuditorsAlert();
-};
+window.onPendingYearOrMonthChange = function () { updatePendingWeekOptions(); window.renderPendingAuditorsAlert(); };
 window.resetPendingAlertFilters = function () {
   document.getElementById("paYearFilter").selectedIndex = 0;
-  resetMultiSelect("paMonthList", "paMonthLabel", "Tất cả tháng");
-  updatePendingWeekOptions();
+  resetMultiSelect("paMonthList", "paMonthLabel", "Tất cả tháng"); updatePendingWeekOptions();
   resetMultiSelect("paWeekList", "paWeekLabel", "Mặc định");
-  document.getElementById("paLineFilter").selectedIndex = 0;
-  document.getElementById("paAuditorFilter").selectedIndex = 0;
+  document.getElementById("paLineFilter").selectedIndex = 0; document.getElementById("paAuditorFilter").selectedIndex = 0;
   window.renderPendingAuditorsAlert();
 };
-// =========================================================================
-// [BẢNG CẢNH BÁO DASHBOARD] Thành viên trễ/chưa đánh giá & Open Point quá hạn
-// =========================================================================
+
 window.renderPendingAuditorsAlert = function () {
   const c = document.getElementById("dashboardPendingAuditorsArea");
   const rLbl = document.getElementById("pendingAuditRangeLabel");
@@ -1555,18 +1515,14 @@ window.jumpToOverdueOpenItem = function (lineName) {
   window.clearOpenListFilters();
   window.setOlQuickStatus("open");
   const lf = document.getElementById("olLineFilter");
-  if (lf) {
-    lf.value = lineName;
-    window.applyOpenListFilters();
-  }
+  if (lf) { lf.value = lineName; window.applyOpenListFilters(); }
 };
 
 window.renderOverdueOpenPointsAlert = function () {
   const area = document.getElementById("dashboardOverdueOpenArea");
   const badge = document.getElementById("overdueOpenCountBadge");
   if (!area) return;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
   const tIso = formatIsoDateStr(today);
   const overdue = openListData.filter(function (it) {
     return !it.isOk && it.dueDate && it.dueDate < tIso;
@@ -1586,9 +1542,9 @@ window.renderOverdueOpenPointsAlert = function () {
   area.innerHTML = h + "</table></div>";
 };
 // =========================================================================
-// [BIỂU ĐỒ XU HƯỚNG TUẦN] Vẽ biểu đồ đường điểm 5S theo từng Line
+// [KHUNG 16A/20 - BIỂU ĐỒ XU HƯỚNG TUẦN] Bộ lọc & vẽ đường xu hướng điểm 5S
 // =========================================================================
-const trendLinePalette = ["#06b6d4", "#d946ef", "#10b981", "#f97316", "#3b82f6", "#ec4899", "#14b8a6", "#8b5cf6", "#eab308"];
+const trendLinePalette = ["#CEF279", "#FA9E7D", "#FBE17D", "#D7BBFA", "#88D8F7", "#34D399", "#F472B6", "#60A5FA", "#FBBF24"];
 
 window.onTrendTargetChange = function (val) {
   const num = Math.min(100, Math.max(1, Number(val) || 75));
@@ -1612,8 +1568,7 @@ function buildTrendFilters() {
 }
 
 function updateTrendWeekOptions() {
-  const y = document.getElementById("trYearFilter");
-  const selM = getSelectedMulti("trMonthList");
+  const y = document.getElementById("trYearFilter"), selM = getSelectedMulti("trMonthList");
   if (!y) return;
   const weeks = Array.from(new Set(scheduleData.filter(function (x) {
     return (y.value === "" || x.year === y.value) && (selM.length === 0 || selM.includes(x.month));
@@ -1621,18 +1576,13 @@ function updateTrendWeekOptions() {
   renderMultiOptions("trWeekList", "trWeekLabel", weeks, "window.renderLineTrendSection", "Tất cả tuần", "tuần");
 }
 
-window.onTrendYearOrMonthChange = function () {
-  updateTrendWeekOptions();
-  window.renderLineTrendSection();
-};
+window.onTrendYearOrMonthChange = function () { updateTrendWeekOptions(); window.renderLineTrendSection(); };
 
 window.clearTrendFilters = function () {
   const y = document.getElementById("trYearFilter");
   if (y) y.selectedIndex = 0;
-  resetMultiSelect("trMonthList", "trMonthLabel", "Tất cả tháng");
-  updateTrendWeekOptions();
-  resetMultiSelect("trWeekList", "trWeekLabel", "Tất cả tuần");
-  resetMultiSelect("trLineList", "trLineLabel", "Tất cả Line");
+  resetMultiSelect("trMonthList", "trMonthLabel", "Tất cả tháng"); updateTrendWeekOptions();
+  resetMultiSelect("trWeekList", "trWeekLabel", "Tất cả tuần"); resetMultiSelect("trLineList", "trLineLabel", "Tất cả Line");
   window.renderLineTrendSection();
 };
 
@@ -1644,8 +1594,8 @@ window.renderLineTrendSection = function () {
   const y = (document.getElementById("trYearFilter") || {}).value || "";
   const m = getSelectedMulti("trMonthList"), w = getSelectedMulti("trWeekList"), selLines = getSelectedMulti("trLineList");
   const activeLines = selLines.length > 0 ? selLines : getMergedMasterLines();
-  const txtMain = isLightTheme ? "#0f172a" : "#e2e8f0";
-  const gridStroke = isLightTheme ? "rgba(15,23,42,0.12)" : "rgba(192,38,211,0.18)";
+  const txtMain = isLightTheme ? "#1F2328" : "#F8FAFC";
+  const gridStroke = isLightTheme ? "rgba(31,35,40,0.12)" : "rgba(255,255,255,0.12)";
   const done = scheduleData.filter(function (x) {
     return x.status === "Hoàn thành" && x.week && (y === "" || x.year === y) &&
       (m.length === 0 || m.includes(x.month)) && (w.length === 0 || w.includes(x.week)) && activeLines.includes(x.line);
@@ -1653,9 +1603,9 @@ window.renderLineTrendSection = function () {
   const weekKeys = Array.from(new Set(done.map(function (x) { return (x.year || "") + "_" + x.week; }))).sort().slice(-10);
   const weekLabels = weekKeys.map(function (k) { return k.split("_").pop(); });
   if (legBar) {
-    legBar.innerHTML = '<span style="font-weight:700; color:#10b981;">● ≥ ' + scoreTargetPercent + '% (Đạt)</span>' +
-      '<span style="font-weight:700; color:#f97316;">● Gần đạt</span>' +
-      '<span style="font-weight:700; color:#f43f5e;">● Thấp</span>';
+    legBar.innerHTML = '<span style="font-weight:700; color:#10B981;">● ≥ ' + scoreTargetPercent + '% (Đạt)</span>' +
+      '<span style="font-weight:700; color:#F59E0B;">● Gần đạt</span>' +
+      '<span style="font-weight:700; color:#EF4444;">● Thấp</span>';
   }
   if (!weekLabels.length) {
     holder.innerHTML = '<canvas id="weeklyTrendChart" style="display:none;"></canvas><div style="text-align:center; padding:65px 10px;">Chưa có dữ liệu tuần hoàn thành.</div>';
@@ -1670,7 +1620,7 @@ window.renderLineTrendSection = function () {
       '<text x="' + (pL - 5) + '" y="' + (yp + 3) + '" fill="' + txtMain + '" font-size="10" font-weight="600" text-anchor="end">' + v + "%</text>";
   }
   const targetY = pT + cH - (scoreTargetPercent / 100) * cH;
-  svg += '<line x1="' + pL + '" y1="' + targetY + '" x2="' + (W - pR) + '" y2="' + targetY + '" stroke="#f97316" stroke-dasharray="5,4" stroke-width="1.6"/>';
+  svg += '<line x1="' + pL + '" y1="' + targetY + '" x2="' + (W - pR) + '" y2="' + targetY + '" stroke="#FA9E7D" stroke-dasharray="5,4" stroke-width="1.6"/>';
   const stepX = weekLabels.length > 1 ? cW / (weekLabels.length - 1) : 0;
   weekLabels.forEach(function (wl, idx) {
     const lx = weekLabels.length > 1 ? pL + idx * stepX : pL + cW / 2;
@@ -1687,13 +1637,14 @@ window.renderLineTrendSection = function () {
     });
     if (pts.length > 1) svg += '<polyline fill="none" stroke="' + col + '" stroke-width="2.6" points="' + pts.map(function (p) { return p.x + "," + p.y; }).join(" ") + '"/>';
     pts.forEach(function (p) {
-      svg += '<circle cx="' + p.x + '" cy="' + p.y + '" r="4.5" fill="' + col + '" stroke="#ffffff" stroke-width="1.5"><title>' + ln + ": " + p.val + "%</title></circle>";
+      svg += '<circle cx="' + p.x + '" cy="' + p.y + '" r="4.5" fill="' + col + '" stroke="#18181B" stroke-width="1.2"><title>' + ln + ": " + p.val + "%</title></circle>";
     });
   });
   holder.innerHTML = '<canvas id="weeklyTrendChart" style="display:none;"></canvas>' + svg + "</svg>";
 };
+
 // =========================================================================
-// [THỐNG KÊ 9 LINE & PARETO] Thanh tỷ lệ Đạt/Lỗi, Top 5 lỗi & Xếp hạng thi đua
+// [KHUNG 16B/20 - THỐNG KÊ 9 LINE & PARETO] Thanh tỷ lệ Đạt/Lỗi & Xếp hạng
 // =========================================================================
 function renderNineLineChartsAndTable(fSch, fOl) {
   const barArea = document.getElementById("passFailBarArea");
@@ -1716,11 +1667,11 @@ function renderNineLineChartsAndTable(fSch, fOl) {
     const tot = passQ + failQ;
     const passPct = tot > 0 ? Math.round((passQ / tot) * 100) : 0;
     barHtml += '<div><div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; margin-bottom:3px;"><span>' + ln + "</span><span>" + passQ + "/" + failQ + "</span></div>" +
-      '<div style="height:12px; background:rgba(148,163,184,0.3); border-radius:6px; overflow:hidden; display:flex;">' +
-      (tot > 0 ? '<div style="width:' + passPct + '%; background:linear-gradient(90deg,#10b981,#06b6d4);"></div><div style="width:' + (100 - passPct) + '%; background:linear-gradient(90deg,#c026d3,#f43f5e);"></div>' : "") + "</div></div>";
+      '<div style="height:12px; background:rgba(148,163,184,0.28); border-radius:6px; overflow:hidden; display:flex;">' +
+      (tot > 0 ? '<div style="width:' + passPct + '%; background:#6DB356;"></div><div style="width:' + (100 - passPct) + '%; background:#FA9E7D;"></div>' : "") + "</div></div>";
     const lineOl = fOl.filter(function (x) { return x.line === ln; });
     tblHtml += "<tr><td><strong>" + ln + '</strong></td><td style="text-align:center;">' + lineAudits.length +
-      '</td><td style="text-align:center; font-weight:800; color:#10b981;">' + (tot > 0 ? passPct + "%" : "-") +
+      '</td><td style="text-align:center; font-weight:800; color:#10B981;">' + (tot > 0 ? passPct + "%" : "-") +
       '</td><td style="text-align:center;">' + passQ + '</td><td style="text-align:center;">' + failQ +
       '</td><td style="text-align:center;">' + lineOl.filter(function (x) { return !x.isOk; }).length +
       '</td><td style="text-align:center;">' + lineOl.filter(function (x) { return x.isOk; }).length + "</td></tr>";
@@ -1751,9 +1702,9 @@ function renderParetoAndLeaderboard(fSch, fOl) {
   }).sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
   paretoBox.innerHTML = top5.length ? top5.map(function (it) {
     const pct = Math.round((it.count / totalFails) * 100);
-    return '<div style="margin-bottom:8px; padding:8px; border:1px solid rgba(192,38,211,0.35); border-radius:9px;">' +
+    return '<div style="margin-bottom:8px; padding:8px; border:1px solid rgba(148,163,184,0.3); border-radius:10px;">' +
       '<div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700;"><span>Câu ' + it.qNum + ": " + it.text +
-      '</span><span style="color:#f43f5e;">' + it.count + " lần (" + pct + "%)</span></div></div>";
+      '</span><span style="color:#E78355;">' + it.count + " lần (" + pct + "%)</span></div></div>";
   }).join("") : '<div style="text-align:center; padding:20px;">✅ Chưa ghi nhận lỗi nào.</div>';
 
   const rankings = getMergedMasterLines().map(function (ln) {
@@ -1765,11 +1716,12 @@ function renderParetoAndLeaderboard(fSch, fOl) {
   }).filter(function (r) { return r.audits > 0; }).sort(function (a, b) { return b.avgScore - a.avgScore; });
   leaderBox.innerHTML = rankings.length ? '<div class="tableWrap"><table><tr><th>Hạng</th><th>Line</th><th>Điểm TB</th><th>Đóng Open</th></tr>' +
     rankings.map(function (r, i) {
-      return "<tr><td>#" + (i + 1) + "</td><td><strong>" + r.line + '</strong></td><td style="color:#10b981; font-weight:800;">' + r.avgScore + "%</td><td>" + r.fixRate + "%</td></tr>";
+      return "<tr><td>#" + (i + 1) + "</td><td><strong>" + r.line + '</strong></td><td style="color:#10B981; font-weight:800;">' + r.avgScore + "%</td><td>" + r.fixRate + "%</td></tr>";
     }).join("") + "</table></div>" : '<div style="text-align:center; padding:20px;">Chưa có dữ liệu xếp hạng.</div>';
 }
+
 // =========================================================================
-// [CẬP NHẬT DASHBOARD] Tính 4 thẻ KPI & vẽ 3 biểu đồ cột SVG Neon nhẹ
+// [KHUNG 17A/20 - DASHBOARD KPI & BIỂU ĐỒ CỘT] Bộ lọc, 4 KPI & 3 biểu đồ SVG
 // =========================================================================
 function buildDashboardFilters() {
   fillDropdown("dbYearFilter", scheduleData.map(function (x) { return x.year; }), "Tất cả năm");
@@ -1777,29 +1729,31 @@ function buildDashboardFilters() {
   updateDashboardWeekOptions();
   fillDropdown("dbLineFilter", getMergedMasterLines(), "Tất cả Line");
 }
+
 function updateDashboardWeekOptions() {
-  const y = document.getElementById("dbYearFilter");
-  const selM = getSelectedMulti("dbMonthList");
+  const y = document.getElementById("dbYearFilter"), selM = getSelectedMulti("dbMonthList");
   if (!y) return;
   const weeks = Array.from(new Set(scheduleData.filter(function (x) {
     return (y.value === "" || x.year === y.value) && (selM.length === 0 || selM.includes(x.month));
   }).map(function (x) { return x.week; }).filter(Boolean))).sort();
   renderMultiOptions("dbWeekList", "dbWeekLabel", weeks, "window.updateDashboard", "Tất cả tuần", "tuần");
 }
+
 window.onDashboardYearOrMonthChange = function () { updateDashboardWeekOptions(); window.updateDashboard(); };
+
 window.clearDashboardFilters = function () {
   document.getElementById("dbYearFilter").selectedIndex = 0;
-  resetMultiSelect("dbMonthList", "dbMonthLabel", "Tất cả tháng");
-  updateDashboardWeekOptions();
-  resetMultiSelect("dbWeekList", "dbWeekLabel", "Tất cả tuần");
-  document.getElementById("dbLineFilter").selectedIndex = 0;
+  resetMultiSelect("dbMonthList", "dbMonthLabel", "Tất cả tháng"); updateDashboardWeekOptions();
+  resetMultiSelect("dbWeekList", "dbWeekLabel", "Tất cả tuần"); document.getElementById("dbLineFilter").selectedIndex = 0;
   window.updateDashboard();
 };
+
 window.onKpiClick = function (t) {
   if (t === "schedule") window.showPage("schedule");
   else if (t === "score") window.showPage("score");
   else if (t === "openlist") window.showPage("openlist");
 };
+
 function setKpiRing(rId, pId, val) {
   const p = Math.min(100, Math.max(0, Math.round(val))), r = document.getElementById(rId), t = document.getElementById(pId);
   if (r) r.style.setProperty("--p", p);
@@ -1833,7 +1787,10 @@ window.updateDashboard = function () {
   setKpiRing("ringOpen", "ringOpenPct", fOl.length ? (openDone / fOl.length) * 100 : 100);
   const lines = l === "" ? getMergedMasterLines() : [l];
   document.getElementById("lineCount").textContent = lines.length;
-  const avgS = [], openC = [], doneC = [], totO = [];
+  const avgS = new Array();
+  const openC = new Array();
+  const doneC = new Array();
+  const totO = new Array();
   lines.forEach(function (ln) {
     const ld = done.filter(function (x) { return x.line === ln; });
     avgS.push(ld.length ? Number((ld.reduce(function (s, x) { return s + (Number(x.scorePercent) || 0); }, 0) / ld.length).toFixed(1)) : 0);
@@ -1842,9 +1799,16 @@ window.updateDashboard = function () {
     doneC.push(li.filter(function (x) { return x.isOk; }).length);
     totO.push(li.length);
   });
-  renderSvgChart("lineScoreChart", lines, [{ label: "Điểm TB (%)", data: avgS, color: "#06b6d4", dyn: function (v) { return v >= scoreTargetPercent ? "#10b981" : "#f43f5e"; } }], 100, true);
-  renderSvgChart("lineStatusChart", lines, [{ label: "Open", data: openC, color: "#f97316" }, { label: "Done", data: doneC, color: "#06b6d4" }], null, false);
-  renderSvgChart("totalOpenChart", lines, [{ label: "Tổng Open", data: totO, color: "#d946ef" }], null, false);
+
+  const colPass = isLightTheme ? "#6DB356" : "#CEF279";
+  const colLow = isLightTheme ? "#E78355" : "#FA9E7D";
+  const colOpen = isLightTheme ? "#E78355" : "#FA9E7D";
+  const colDone = isLightTheme ? "#6DB356" : "#FBE17D";
+  const colTotal = isLightTheme ? "#4A89BD" : "#88D8F7";
+
+  renderSvgChart("lineScoreChart", lines, [{ label: "Điểm TB (%)", data: avgS, color: colPass, dyn: function (v) { return v >= scoreTargetPercent ? colPass : colLow; } }], 100, true);
+  renderSvgChart("lineStatusChart", lines, [{ label: "Open", data: openC, color: colOpen }, { label: "Done", data: doneC, color: colDone }], null, false);
+  renderSvgChart("totalOpenChart", lines, [{ label: "Tổng Open", data: totO, color: colTotal }], null, false);
   renderNineLineChartsAndTable(fSch, fOl);
   renderParetoAndLeaderboard(fSch, fOl);
   window.renderLineTrendSection();
@@ -1857,8 +1821,8 @@ function renderSvgChart(id, labels, series, maxY, isPct) {
   const W = Math.max(holder.clientWidth || 340, 290), H = 255;
   const pL = 32, pR = 10, pT = 20, pB = 64;
   const cW = W - pL - pR, cH = H - pT - pB;
-  const txtCol = isLightTheme ? "#0f172a" : "#f8fafc";
-  const gridStroke = isLightTheme ? "rgba(15,23,42,0.12)" : "rgba(192,38,211,0.18)";
+  const txtCol = isLightTheme ? "#1F2328" : "#F8FAFC";
+  const gridStroke = isLightTheme ? "rgba(31,35,40,0.12)" : "rgba(255,255,255,0.12)";
   let highest = 1;
   series.forEach(function (s) {
     s.data.forEach(function (v) { if (Number(v) > highest) highest = Number(v); });
@@ -1881,7 +1845,7 @@ function renderSvgChart(id, labels, series, maxY, isPct) {
       const bH = val > 0 ? Math.max(4, (val / mY) * cH) : 0;
       const bx = startX + si * (bW + 2), by = pT + cH - bH;
       if (bH > 0) {
-        svg += '<rect x="' + bx + '" y="' + by + '" width="' + bW + '" height="' + bH + '" rx="3" fill="' + (s.dyn ? s.dyn(val) : s.color) + '"/>' +
+        svg += '<rect x="' + bx + '" y="' + by + '" width="' + bW + '" height="' + bH + '" rx="4" fill="' + (s.dyn ? s.dyn(val) : s.color) + '"/>' +
           '<text x="' + (bx + bW / 2) + '" y="' + (by - 3) + '" fill="' + txtCol + '" font-size="9.5" font-weight="bold" text-anchor="middle">' + val + (isPct ? "%" : "") + "</text>";
       }
     });
@@ -1892,7 +1856,7 @@ function renderSvgChart(id, labels, series, maxY, isPct) {
   holder.innerHTML = '<canvas id="' + id + '" style="display:none;"></canvas>' + svg + "</svg>";
 }
 // =========================================================================
-// [TAB ĐIỂM ĐÁNH GIÁ] Bảng phân tích điểm TB & lịch sử từng lượt chấm theo Line
+// [KHUNG 17B/20 - TAB ĐIỂM ĐÁNH GIÁ] Bộ lọc & bảng tổng hợp lịch sử điểm 5S
 // =========================================================================
 function buildScoreFilters() {
   fillDropdown("scYearFilter", scheduleData.map(function (x) { return x.year; }), "Tất cả năm");
@@ -1902,8 +1866,7 @@ function buildScoreFilters() {
 }
 
 function updateScoreWeekOptions() {
-  const y = document.getElementById("scYearFilter");
-  const selM = getSelectedMulti("scMonthList");
+  const y = document.getElementById("scYearFilter"), selM = getSelectedMulti("scMonthList");
   if (!y) return;
   const weeks = Array.from(new Set(scheduleData.filter(function (x) {
     return (y.value === "" || x.year === y.value) && (selM.length === 0 || selM.includes(x.month));
@@ -1911,17 +1874,12 @@ function updateScoreWeekOptions() {
   renderMultiOptions("scWeekList", "scWeekLabel", weeks, "renderScoreSummaryTable", "Tất cả tuần", "tuần");
 }
 
-window.onScoreYearOrMonthChange = function () {
-  updateScoreWeekOptions();
-  renderScoreSummaryTable();
-};
+window.onScoreYearOrMonthChange = function () { updateScoreWeekOptions(); renderScoreSummaryTable(); };
 
 window.clearScoreFilters = function () {
   document.getElementById("scYearFilter").selectedIndex = 0;
-  resetMultiSelect("scMonthList", "scMonthLabel", "Tất cả tháng");
-  updateScoreWeekOptions();
-  resetMultiSelect("scWeekList", "scWeekLabel", "Tất cả tuần");
-  document.getElementById("scLineFilter").selectedIndex = 0;
+  resetMultiSelect("scMonthList", "scMonthLabel", "Tất cả tháng"); updateScoreWeekOptions();
+  resetMultiSelect("scWeekList", "scWeekLabel", "Tất cả tuần"); document.getElementById("scLineFilter").selectedIndex = 0;
   renderScoreSummaryTable();
 };
 
@@ -1931,8 +1889,7 @@ window.toggleScoreLineDetail = function (idx) {
 };
 
 function renderScoreSummaryTable() {
-  const c = document.getElementById("scoreTableArea");
-  const kpiBox = document.getElementById("scoreKpiOverview");
+  const c = document.getElementById("scoreTableArea"), kpiBox = document.getElementById("scoreKpiOverview");
   if (!c) return;
   const y = (document.getElementById("scYearFilter") || {}).value || "";
   const m = getSelectedMulti("scMonthList"), w = getSelectedMulti("scWeekList");
@@ -1946,8 +1903,8 @@ function renderScoreSummaryTable() {
   const passRate = doneAll.length ? Math.round((passAudits / doneAll.length) * 100) : 0;
   if (kpiBox) {
     kpiBox.innerHTML =
-      '<div class="kpi-card"><div><div class="kpi-title">Điểm TB Toàn Xưởng</div><div class="kpi-sub">Target ≥ ' + scoreTargetPercent + '%</div><div class="kpi-value">' + totalAvg + '%</div></div><div class="kpi-ring" style="--p:' + Math.round(totalAvg) + '; --c:#10b981;"><span>' + Math.round(totalAvg) + '%</span></div></div>' +
-      '<div class="kpi-card"><div><div class="kpi-title">Lượt Đạt Chuẩn Target</div><div class="kpi-sub">' + passAudits + "/" + doneAll.length + ' lượt đạt</div><div class="kpi-value">' + passRate + '%</div></div><div class="kpi-ring" style="--p:' + passRate + '; --c:#d946ef;"><span>' + passRate + '%</span></div></div>';
+      '<div class="kpi-card"><div><div class="kpi-title">Điểm TB Toàn Xưởng</div><div class="kpi-sub">Target ≥ ' + scoreTargetPercent + '%</div><div class="kpi-value">' + totalAvg + '%</div></div><div class="kpi-ring" style="--p:' + Math.round(totalAvg) + '; --c:#6DB356;"><span>' + Math.round(totalAvg) + '%</span></div></div>' +
+      '<div class="kpi-card"><div><div class="kpi-title">Lượt Đạt Chuẩn Target</div><div class="kpi-sub">' + passAudits + "/" + doneAll.length + ' lượt đạt</div><div class="kpi-value">' + passRate + '%</div></div><div class="kpi-ring" style="--p:' + passRate + '; --c:#E78355;"><span>' + passRate + '%</span></div></div>';
   }
   const linesToShow = l === "" ? getMergedMasterLines() : [l];
   let h = '<div class="tableWrap"><table><tr><th>Line (Bấm xem lịch sử)</th><th style="text-align:center;">Số lượt</th><th style="text-align:center;">Điểm TB</th><th style="text-align:center;">Open List</th></tr>';
@@ -1955,28 +1912,19 @@ function renderScoreSummaryTable() {
     const d = doneAll.filter(function (x) { return x.line === ln; });
     const avg = d.length ? Number((d.reduce(function (s, x) { return s + (Number(x.scorePercent) || 0); }, 0) / d.length).toFixed(1)) + "%" : "Chưa có";
     const iss = openListData.filter(function (x) { return x.line === ln; });
-    h += '<tr style="cursor:pointer;" onclick="toggleScoreLineDetail(' + idx + ')"><td><strong>▾ ' + ln + '</strong></td><td style="text-align:center;">' + d.length + '</td><td style="text-align:center; color:#10b981; font-weight:800;">' + avg + '</td><td style="text-align:center;">' + iss.filter(function (x) { return x.isOk; }).length + "/" + iss.length + " Done</td></tr>";
+    h += '<tr style="cursor:pointer;" onclick="toggleScoreLineDetail(' + idx + ')"><td><strong>▾ ' + ln + '</strong></td><td style="text-align:center;">' + d.length + '</td><td style="text-align:center; color:#10B981; font-weight:800;">' + avg + '</td><td style="text-align:center;">' + iss.filter(function (x) { return x.isOk; }).length + "/" + iss.length + " Done</td></tr>";
     const subRows = d.length ? d.map(function (a) { return '<div style="padding:5px 0; border-bottom:1px dashed rgba(148,163,184,0.3);">📅 ' + a.date + " • 👤 " + a.auditor + " • Điểm: <strong>" + a.scorePercent + "%</strong></div>"; }).join("") : "<div>Chưa có lượt chấm.</div>";
     h += '<tr id="scoreDetailRow_' + idx + '" class="hidden"><td colspan="4" style="background:rgba(148,163,184,0.1); padding:8px 14px;">' + subRows + "</td></tr>";
   });
   c.innerHTML = h + "</table></div>";
 }
 // =========================================================================
-// [TAB CÀI ĐẶT ADMIN] Hiển thị danh mục Line, Auditor, Ngày nghỉ & Câu hỏi
+// [KHUNG 18/20 - CÀI ĐẶT QUẢN TRỊ ADMIN] Line, Auditor, Ngày nghỉ & Email
 // =========================================================================
 function applyMasterConfigChanges() {
-  refreshAutoScheduleDropdowns();
-  buildFilters();
-  buildOpenListFilters();
-  buildDashboardFilters();
-  buildTrendFilters();
-  buildPendingAlertFilters();
-  buildScoreFilters();
-  refreshChecklistQuickSelector();
-  renderChecklist();
-  renderFeedbackPage();
-  window.updateDashboard();
-  renderSettingsPage();
+  refreshAutoScheduleDropdowns(); buildFilters(); buildOpenListFilters(); buildDashboardFilters();
+  buildTrendFilters(); buildPendingAlertFilters(); buildScoreFilters(); refreshChecklistQuickSelector();
+  renderChecklist(); renderFeedbackPage(); window.updateDashboard(); renderSettingsPage();
   window.saveToGoogleSheet(false);
 }
 
@@ -1996,12 +1944,12 @@ function renderSettingsPage() {
   if (holBox) {
     holBox.innerHTML = companyHolidays.length ? companyHolidays.map(function (h, idx) {
       const p = h.date.split("-");
-      return '<span class="master-tag" style="border-color:#f97316;">📅 ' + p.slice(2, 3).shift() + "/" + p.slice(1, 2).shift() + "/" + p.slice(0, 1).shift() + " (" + h.name + ')<button type="button" class="tag-del-btn" onclick="deleteCompanyHoliday(' + idx + ')">✕</button></span>';
-    }).join("") : '<span style="font-size:12.5px; color:#64748b;">Chưa có ngày nghỉ nào được thêm.</span>';
+      return '<span class="master-tag" style="border-color:#E78355;">📅 ' + p.slice(2, 3).shift() + "/" + p.slice(1, 2).shift() + "/" + p.slice(0, 1).shift() + " (" + h.name + ')<button type="button" class="tag-del-btn" onclick="deleteCompanyHoliday(' + idx + ')">✕</button></span>';
+    }).join("") : '<span style="font-size:12.5px; opacity:0.75;">Chưa có ngày nghỉ nào được thêm.</span>';
   }
   let matHtml = "<table><tr><th>Auditor / PIC</th><th>Email nhận nhắc nhở</th><th>Các Line phụ trách (Tích chọn)</th></tr>";
   defaultMasterAuditors.forEach(function (aud) {
-    const cur = auditorManagedLines[aud] || [], em = auditorEmails[aud] || "";
+    const cur = auditorManagedLines[aud] || new Array(), em = auditorEmails[aud] || "";
     const checks = defaultMasterLines.map(function (ln) {
       return '<label class="matrix-check-lbl"><input type="checkbox" ' + (cur.includes(ln) ? "checked" : "") + ' onchange="toggleAuditorLine(\'' + aud + '\', \'' + ln + '\', this.checked)"><span>' + ln + "</span></label>";
     }).join("");
@@ -2017,49 +1965,33 @@ function renderSettingsPage() {
   });
   qBox.innerHTML = qHtml + "</table>";
 }
-// =========================================================================
-// [THÊM / XÓA DANH MỤC] Quản lý Ngày nghỉ, Line sản xuất & Auditor
-// =========================================================================
+
 window.addCompanyHoliday = function () {
   if (!requireAdminAuth("thêm ngày nghỉ")) return;
-  const sInp = document.getElementById("newHolidayStartInput");
-  const eInp = document.getElementById("newHolidayEndInput");
-  const nInp = document.getElementById("newHolidayNameInput");
-  const sIso = sInp ? sInp.value.trim() : "";
-  const eIso = (eInp && eInp.value.trim()) ? eInp.value.trim() : sIso;
+  const sInp = document.getElementById("newHolidayStartInput"), eInp = document.getElementById("newHolidayEndInput"), nInp = document.getElementById("newHolidayNameInput");
+  const sIso = sInp ? sInp.value.trim() : "", eIso = (eInp && eInp.value.trim()) ? eInp.value.trim() : sIso;
   const name = (nInp && nInp.value.trim()) ? nInp.value.trim() : "Ngày nghỉ";
   if (!sIso || eIso < sIso) { alert("⚠️ Chọn khoảng ngày nghỉ hợp lệ!"); return; }
   let added = 0;
   for (let d = new Date(sIso + "T00:00:00"); d <= new Date(eIso + "T00:00:00"); d.setDate(d.getDate() + 1)) {
     const iso = formatIsoDateStr(d);
-    if (!companyHolidays.some(function (h) { return h.date === iso; })) {
-      companyHolidays.push({ date: iso, name: name });
-      added++;
-    }
+    if (!companyHolidays.some(function (h) { return h.date === iso; })) { companyHolidays.push({ date: iso, name: name }); added++; }
   }
   companyHolidays.sort(function (a, b) { return a.date.localeCompare(b.date); });
-  if (sInp) sInp.value = "";
-  if (eInp) eInp.value = "";
-  if (nInp) nInp.value = "";
+  if (sInp) sInp.value = ""; if (eInp) eInp.value = ""; if (nInp) nInp.value = "";
   applyMasterConfigChanges();
   alert("✅ Đã thêm " + added + " ngày nghỉ vào danh sách loại trừ!");
 };
 
 window.deleteCompanyHoliday = function (idx) {
   if (!requireAdminAuth("xóa ngày nghỉ")) return;
-  companyHolidays.splice(idx, 1);
-  applyMasterConfigChanges();
+  companyHolidays.splice(idx, 1); applyMasterConfigChanges();
 };
 
 window.addMasterLine = function () {
   if (!requireAdminAuth("thêm Line")) return;
-  const inp = document.getElementById("newLineInput");
-  const v = inp ? inp.value.trim() : "";
-  if (v && !defaultMasterLines.includes(v)) {
-    defaultMasterLines.push(v);
-    inp.value = "";
-    applyMasterConfigChanges();
-  }
+  const inp = document.getElementById("newLineInput"), v = inp ? inp.value.trim() : "";
+  if (v && !defaultMasterLines.includes(v)) { defaultMasterLines.push(v); inp.value = ""; applyMasterConfigChanges(); }
 };
 
 window.deleteMasterLine = function (idx) {
@@ -2067,120 +1999,74 @@ window.deleteMasterLine = function (idx) {
   const ln = defaultMasterLines[idx];
   if (!confirm("Xóa Line '" + ln + "'?")) return;
   defaultMasterLines.splice(idx, 1);
-  Object.keys(auditorManagedLines).forEach(function (a) {
-    auditorManagedLines[a] = (auditorManagedLines[a] || []).filter(function (x) { return x !== ln; });
-  });
+  Object.keys(auditorManagedLines).forEach(function (a) { auditorManagedLines[a] = (auditorManagedLines[a] || new Array()).filter(function (x) { return x !== ln; }); });
   applyMasterConfigChanges();
 };
 
 window.addMasterAuditor = function () {
   if (!requireAdminAuth("thêm Auditor")) return;
-  const inp = document.getElementById("newAuditorInput");
-  const v = inp ? inp.value.trim() : "";
-  if (v && !defaultMasterAuditors.includes(v)) {
-    defaultMasterAuditors.push(v);
-    auditorManagedLines[v] = [];
-    inp.value = "";
-    applyMasterConfigChanges();
-  }
+  const inp = document.getElementById("newAuditorInput"), v = inp ? inp.value.trim() : "";
+  if (v && !defaultMasterAuditors.includes(v)) { defaultMasterAuditors.push(v); auditorManagedLines[v] = new Array(); inp.value = ""; applyMasterConfigChanges(); }
 };
 
 window.deleteMasterAuditor = function (idx) {
   if (!requireAdminAuth("xóa Auditor")) return;
   const aud = defaultMasterAuditors[idx];
   if (!confirm("Xóa Auditor '" + aud + "'?")) return;
-  defaultMasterAuditors.splice(idx, 1);
-  delete auditorManagedLines[aud];
-  delete auditorEmails[aud];
+  defaultMasterAuditors.splice(idx, 1); delete auditorManagedLines[aud]; delete auditorEmails[aud];
   applyMasterConfigChanges();
 };
 
 window.toggleAuditorLine = function (aud, ln, chk) {
   if (!requireAdminAuth("sửa phân công")) return;
-  if (!auditorManagedLines[aud]) auditorManagedLines[aud] = [];
+  if (!auditorManagedLines[aud]) auditorManagedLines[aud] = new Array();
   if (chk && !auditorManagedLines[aud].includes(ln)) auditorManagedLines[aud].push(ln);
   if (!chk) auditorManagedLines[aud] = auditorManagedLines[aud].filter(function (x) { return x !== ln; });
   applyMasterConfigChanges();
 };
-// =========================================================================
-// [EMAIL NHẮC NHỞ & CÂU HỎI] Cập nhật Email, gửi nhắc ngay & sửa câu hỏi 5S
-// =========================================================================
+
 window.updateAuditorEmail = function (aud, val) {
   if (!requireAdminAuth("cập nhật Email")) return;
-  auditorEmails[aud] = String(val || "").trim();
-  saveLocalCache();
-  window.saveToGoogleSheet(false);
+  auditorEmails[aud] = String(val || "").trim(); saveLocalCache(); window.saveToGoogleSheet(false);
 };
 
 window.saveCcManagerEmails = function (val) {
   if (!requireAdminAuth("cập nhật Email CC")) return;
-  ccManagerEmails = String(val || "").trim();
-  saveLocalCache();
-  window.saveToGoogleSheet(false);
+  ccManagerEmails = String(val || "").trim(); saveLocalCache(); window.saveToGoogleSheet(false);
 };
 
 window.triggerSendReminderEmailsNow = function () {
   if (!requireAdminAuth("gửi Email nhắc nhở")) return;
   if (!confirm("Lưu dữ liệu mới nhất và gửi Email nhắc nhở ngay (CC: " + ccManagerEmails + ")?")) return;
   let iframe = document.getElementById("gs_hidden_iframe");
-  if (!iframe) {
-    iframe = document.createElement("iframe");
-    iframe.id = "gs_hidden_iframe";
-    iframe.name = "gs_hidden_iframe";
-    iframe.style.display = "none";
-    document.body.appendChild(iframe);
-  }
+  if (!iframe) { iframe = document.createElement("iframe"); iframe.id = "gs_hidden_iframe"; iframe.name = "gs_hidden_iframe"; iframe.style.display = "none"; document.body.appendChild(iframe); }
   const form = document.createElement("form");
-  form.method = "POST";
-  form.action = GOOGLE_SHEET_API_URL;
-  form.target = "gs_hidden_iframe";
-  form.style.display = "none";
+  form.method = "POST"; form.action = GOOGLE_SHEET_API_URL; form.target = "gs_hidden_iframe"; form.style.display = "none";
   const input = document.createElement("input");
-  input.type = "hidden";
-  input.name = "payload";
-  input.value = JSON.stringify({
-    scheduleData: scheduleData,
-    openListData: openListData,
-    feedbackData: feedbackListData,
-    configData: getMasterConfigSnapshot(),
-    triggerSendEmail: true
-  });
-  form.appendChild(input);
-  document.body.appendChild(form);
-  form.submit();
-  setTimeout(function () {
-    if (form.parentNode) form.parentNode.removeChild(form);
-    alert("✅ Đã kích hoạt gửi Email nhắc nhở thành công!");
-  }, 1500);
+  input.type = "hidden"; input.name = "payload";
+  input.value = JSON.stringify({ scheduleData: scheduleData, openListData: openListData, feedbackData: feedbackListData, configData: getMasterConfigSnapshot(), triggerSendEmail: true });
+  form.appendChild(input); document.body.appendChild(form); form.submit();
+  setTimeout(function () { if (form.parentNode) form.parentNode.removeChild(form); alert("✅ Đã kích hoạt gửi Email nhắc nhở thành công!"); }, 1500);
 };
 
 window.addChecklistQuestion = function () {
   if (!requireAdminAuth("thêm câu hỏi")) return;
-  const inp = document.getElementById("newQuestionInput");
-  const v = inp ? inp.value.trim() : "";
+  const inp = document.getElementById("newQuestionInput"), v = inp ? inp.value.trim() : "";
   if (!v) return;
-  checklistQuestions.push(v);
-  inp.value = "";
-  applyMasterConfigChanges();
+  checklistQuestions.push(v); inp.value = ""; applyMasterConfigChanges();
 };
 
 window.editChecklistQuestion = function (idx, val) {
   if (!requireAdminAuth("sửa câu hỏi")) return;
-  if (String(val || "").trim()) {
-    checklistQuestions[idx] = String(val).trim();
-    applyMasterConfigChanges();
-  }
+  if (String(val || "").trim()) { checklistQuestions[idx] = String(val).trim(); applyMasterConfigChanges(); }
 };
 
 window.deleteChecklistQuestion = function (idx) {
   if (!requireAdminAuth("xóa câu hỏi")) return;
-  if (checklistQuestions.length > 1 && confirm("Xóa câu hỏi số " + (idx + 1) + "?")) {
-    checklistQuestions.splice(idx, 1);
-    applyMasterConfigChanges();
-  }
+  if (checklistQuestions.length > 1 && confirm("Xóa câu hỏi số " + (idx + 1) + "?")) { checklistQuestions.splice(idx, 1); applyMasterConfigChanges(); }
 };
 // =========================================================================
-// [NHẬP EXCEL] Đọc file .xlsx / .xls và đồng bộ thẳng lên Google Sheet
+// [KHUNG 19/20 - NHẬP EXCEL & KIỂM TRA PHIÊN BẢN] Đọc file .xlsx & cập nhật app
 // =========================================================================
 window.loadExcel = function () {
   if (!requireAdminAuth("nhập Lịch từ Excel")) return;
@@ -2212,15 +2098,13 @@ window.loadExcel = function () {
   }
   if (window.XLSX) return parseExcelFile();
   const s = document.createElement("script");
-  s.src = "https://cdnjs." + "https://cloudflare.com";
+  s.src = ["https://cdnjs", "https://cloudflare.com"].join(".");
   s.onload = parseExcelFile;
   document.body.appendChild(s);
 };
-// =========================================================================
-// [THÔNG BÁO CẬP NHẬT] Kiểm tra version.json & hiện hộp thoại góc trên
-// =========================================================================
+
 (function startVersionChecker() {
-  const BASE_VER = "2026.12.07.01";
+  const BASE_VER = "2026.12.11.01";
   let skippedVer = "";
 
   function checkNow() {
@@ -2237,27 +2121,27 @@ window.loadExcel = function () {
         box.style.cssText =
           "position:fixed;top:16px;right:16px;z-index:2147483647;" +
           "width:330px;max-width:calc(100vw - 32px);" +
-          "background:rgba(19,9,36,0.96);color:#f8fafc;" +
-          "backdrop-filter:blur(18px);border:1.5px solid #22d3ee;" +
-          "border-radius:14px;padding:15px;" +
+          "background:rgba(36,39,43,0.96);color:#f8fafc;" +
+          "backdrop-filter:blur(18px);border:1.5px solid #FBE17D;" +
+          "border-radius:16px;padding:15px;" +
           "box-shadow:0 16px 36px rgba(0,0,0,0.55);font-size:13px;line-height:1.45;";
 
-        const safeNotes = String(info.notes || "Cập nhật lưu ảnh thẳng Google Sheet & đồng bộ 30s")
+        const safeNotes = String(info.notes || "Nâng cấp giao diện kính mờ Sáng/Tối & lưu ảnh trực tiếp Google Sheet")
           .replace(/\n/g, "<br>");
 
         box.innerHTML =
           '<div style="margin-bottom:8px;">' +
-            '<strong style="color:#67e8f9;font-size:14.5px;">🚀 Có bản cập nhật mới (' + info.version + ')</strong>' +
+            '<strong style="color:#FBE17D;font-size:14.5px;">🚀 Có bản cập nhật mới (' + info.version + ')</strong>' +
           '</div>' +
-          '<div style="background:rgba(255,255,255,0.08);border-radius:9px;' +
+          '<div style="background:rgba(255,255,255,0.08);border-radius:10px;' +
             'padding:8px 10px;margin-bottom:12px;font-size:12.5px;">' + safeNotes +
           '</div>' +
           '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
-            '<button type="button" id="btnLaterUpd" style="background:rgba(148,163,184,0.2);' +
-              'color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);' +
-              'padding:7px 12px;border-radius:8px;cursor:pointer;">Để sau</button>' +
-            '<button type="button" id="btnOkUpd" style="background:linear-gradient(135deg,#06b6d4,#c026d3);color:#fff;' +
-              'border:none;padding:7px 14px;border-radius:8px;font-weight:700;' +
+            '<button type="button" id="btnLaterUpd" style="background:rgba(255,255,255,0.14);' +
+              'color:#e2e8f0;border:1px solid rgba(255,255,255,0.25);' +
+              'padding:7px 12px;border-radius:10px;cursor:pointer;">Để sau</button>' +
+            '<button type="button" id="btnOkUpd" style="background:#E78355;color:#fff;' +
+              'border:none;padding:7px 14px;border-radius:10px;font-weight:700;' +
               'cursor:pointer;">✅ Đồng ý cập nhật</button>' +
           '</div>';
         document.body.appendChild(box);
@@ -2278,7 +2162,7 @@ window.loadExcel = function () {
   setInterval(checkNow, 15000);
 })();
 // =========================================================================
-// [KHỞI CHẠY & ĐỒNG BỘ 30S] Nạp dữ liệu ban đầu & cập nhật ngầm mỗi 30 giây
+// [KHUNG 20/20 - KHỞI CHẠY & ĐỒNG BỘ 30 GIÂY] Nạp dữ liệu & đồng bộ ngầm
 // =========================================================================
 (function init() {
   updateAdminButtonUI();
