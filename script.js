@@ -27,7 +27,7 @@ applySavedTheme();
 // =========================================================================
 // [KHUNG 2/18 - CẤU HÌNH API & BIẾN TOÀN CỤC] Kết nối Google Apps Script
 // =========================================================================
-const GOOGLE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycbwCkk0zHbDYAw-kLK0sr9Z5vLhXy9SnyedGd0d6ymBvAd7y9G0rwRHz8kCWzTomiV8cBA/exec";
+const GOOGLE_SHEET_API_URL ="https://script.google.com/macros/s/AKfycbwCkk0zHbDYAw-kLK0sr9Z5vLhXy9SnyedGd0d6ymBvAd7y9G0rwRHz8kCWzTomiV8cBA/exec";
 const LOCAL_CACHE_KEY = "AUDIT_5S_SYSTEM_CACHE_V38";
 const DRAFT_CACHE_KEY = "AUDIT_5S_CHECKLIST_DRAFT_V1";
 
